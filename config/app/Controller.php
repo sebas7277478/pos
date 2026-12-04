@@ -14,6 +14,19 @@ class Controller{
             $this->model = new $model();
         }
     }
+    /**
+     * Convierte una excepción en la respuesta JSON para el usuario.
+     * - NegocioException: se muestra el mensaje (stock insuficiente, caja cerrada...).
+     * - Cualquier otra: error técnico, se guarda en el log y el usuario ve un mensaje genérico.
+     */
+    protected function respuestaError($e, $mensajeGenerico)
+    {
+        if ($e instanceof NegocioException) {
+            return array('msg' => $e->getMessage(), 'type' => 'warning');
+        }
+        error_log('[POS] ' . get_class($e) . ': ' . $e->getMessage() . ' en ' . $e->getFile() . ':' . $e->getLine());
+        return array('msg' => $mensajeGenerico, 'type' => 'error');
+    }
 }
 
 ?>

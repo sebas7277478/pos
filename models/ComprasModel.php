@@ -1,44 +1,19 @@
 <?php
-class ComprasModel extends Query
+class ComprasModel extends Operaciones
 {
     public function __construct()
     {
         parent::__construct();
-    }
-    public function getProducto($idProducto)
-    {
-        $sql = "SELECT * FROM productos WHERE id = ?";
-        return $this->select($sql, [$idProducto]);
-    }
-    public function registrarCompra($productos, $total, $fecha, $hora, $metodo, $serie, $idproveedor, $idusuario)
-    {
-        $sql = "INSERT INTO compras (productos, total, fecha, hora, metodo, serie, id_proveedor, id_usuario) VALUES (?,?,?,?,?,?,?,?)";
-        $array = array($productos, $total, $fecha, $hora, $metodo, $serie, $idproveedor, $idusuario);
-        return $this->insertar($sql, $array);
-    }
-    public function getEmpresa()
-    {
-        $sql = "SELECT * FROM configuracion";
-        return $this->select($sql);
     }
     public function getCompra($idCompra)
     {
         $sql = "SELECT c.*, p.ruc, p.nombre, p.telefono, p.direccion FROM compras c INNER JOIN proveedor p ON c.id_proveedor = p.id WHERE c.id = ?";
         return $this->select($sql, [$idCompra]);
     }
-    //actualizar stock}
-    public function actualizarStock($cantidad, $idProducto)
-    {
-        $sql = "UPDATE productos SET cantidad = ? WHERE id = ?";
-        $array = array($cantidad, $idProducto);
-        return $this->save($sql, $array);
-    }
-
     public function registrarCredito($monto, $fecha, $hora, $idproveedor, $id_usuario, $id_compra)
     {
         $sql = "INSERT INTO creditos_compras (monto, fecha, hora, idproveedor, id_usuario, id_compra) VALUES (?,?,?,?,?,?)";
-        $array = array($monto, $fecha, $hora, $idproveedor, $id_usuario, $id_compra);
-        return $this->insertar($sql, $array);
+        return $this->insertar($sql, array($monto, $fecha, $hora, $idproveedor, $id_usuario, $id_compra));
     }
 
     public function getCompras()
@@ -47,24 +22,10 @@ class ComprasModel extends Query
         return $this->selectAll($sql);
     }
 
-    public function anular($idCompra)
-    {
-        $sql = "UPDATE compras SET estado = ? WHERE id = ?";
-        $array = array(0, $idCompra);
-        return $this->save($sql, $array);
-    }
-    //movimiento
-    public function registrarMovimiento($movimiento, $accion, $cantidad, $stockActual, $idProducto, $id_usuario)
-    {
-        $sql = "INSERT INTO inventario (movimiento, accion, cantidad, stock_actual, id_producto, id_usuario) VALUES (?,?,?,?,?,?)";
-        $array = array($movimiento, $accion, $cantidad, $stockActual, $idProducto, $id_usuario);
-        return $this->insertar($sql, $array);
-    }
-
     public function buscarCreditoActivo($valor)
     {
-        $sql = "SELECT crc.*, pr.nombre, pr.telefono, pr.direccion FROM creditos_compras crc INNER JOIN compras c ON crc.id_compra = c.id INNER JOIN proveedor pr ON c.id_proveedor = pr.id WHERE pr.nombre LIKE '%" . $valor . "%' AND crc.estado_credito = 1 LIMIT 10";
-        return $this->selectAll($sql);
+        $sql = "SELECT crc.*, pr.nombre, pr.telefono, pr.direccion FROM creditos_compras crc INNER JOIN compras c ON crc.id_compra = c.id INNER JOIN proveedor pr ON c.id_proveedor = pr.id WHERE pr.nombre LIKE ? AND crc.estado_credito = 1 LIMIT 10";
+        return $this->selectAll($sql, ['%' . $valor . '%']);
     }
 
     public function getAbonoCredito($id)
@@ -73,35 +34,45 @@ class ComprasModel extends Query
         return $this->select($sql, [$id]);
     }
 
+    /**
+     * Abono a un credito de compra (pago a proveedor). Todo en una transaccion:
+     * caja abierta bloqueada, credito bloqueado, no se puede pagar mas de lo que se
+     * debe ni mas de lo que hay en la caja.
+     */
     public function registrarAbonoComprasSeguro($monto, $fecha, $idCreditoCompra, $id_usuario)
     {
-        try {
-            $this->con->beginTransaction();
+        return $this->transaccion(function () use ($monto, $fecha, $idCreditoCompra, $id_usuario) {
+            if (!is_numeric($monto) || $monto <= 0) {
+                throw new NegocioException('EL MONTO DEBE SER MAYOR A 0');
+            }
+            $caja = $this->exigirCajaAbierta($id_usuario);
 
-
-            $sql = "INSERT INTO abonos_compras(abono, fecha, id_credito_compra, id_usuario) VALUES (?,?,?,?)";
-            $this->insertar($sql, [$monto, $fecha, $idCreditoCompra, $id_usuario]);
-
-
-            // verificar si saldo se completó
-            $credito = $this->getCredito($idCreditoCompra);
-            $resultAbono = $this->getAbonoCredito($idCreditoCompra);
-            $abonado = ($resultAbono['total'] == null) ? 0 : $resultAbono['total'];
-            $restante = $credito['monto'] - $abonado;
-
-
-            if ($restante < 0.1 && $credito['estado_credito'] == 1) {
-                $this->actualizarCreditoCompras(0, $idCreditoCompra);
+            $credito = $this->select("SELECT * FROM creditos_compras WHERE id = ? FOR UPDATE", [$idCreditoCompra]);
+            if (empty($credito) || (int) $credito['estado_credito'] !== 1) {
+                throw new NegocioException('EL CREDITO NO ESTA ACTIVO');
+            }
+            $abonado = (float) ($this->getAbonoCredito($idCreditoCompra)['total'] ?? 0);
+            $restante = (float) $credito['monto'] - $abonado;
+            if ($monto > $restante + 0.005) {
+                throw new NegocioException('EL ABONO SUPERA LA DEUDA (restante: ' . number_format($restante, 2) . ')');
+            }
+            $t = $this->getTotalesCaja($caja['id']);
+            if ($monto > $t['saldo'] + 0.0001) {
+                throw new NegocioException('SALDO DISPONIBLE: ' . number_format($t['saldo'], 2));
+            }
+            if (empty($fecha)) {
+                $fecha = date('Y-m-d');
             }
 
-
-            $this->con->commit();
+            $this->insertar(
+                "INSERT INTO abonos_compras (abono, fecha, id_credito_compra, id_usuario, id_caja) VALUES (?,?,?,?,?)",
+                [$monto, $fecha, $idCreditoCompra, $id_usuario, $caja['id']]
+            );
+            if ($restante - $monto < 0.1) {
+                $this->ejecutar("UPDATE creditos_compras SET estado_credito = 0 WHERE id = ? AND estado_credito = 1", [$idCreditoCompra]);
+            }
             return true;
-        } catch (Exception $e) {
-            $this->con->rollBack();
-            error_log("[registrarAbonoComprasSeguro] " . $e->getMessage());
-            return false;
-        }
+        });
     }
 
     public function getCredito($idCredito)
@@ -116,96 +87,121 @@ class ComprasModel extends Query
         return $this->save($sql, $array);
     }
     // --- Registrar compra completa con transacción ---
-    public function registrarCompraCompleta($productos, $total, $fecha, $hora, $metodo, $serie, $idproveedor, $idusuario)
+    /**
+     * $items: carrito [{id, cantidad}]. Los precios y nombres se leen de la base de datos.
+     * Devuelve el id de la compra o lanza NegocioException / PDOException.
+     */
+    public function registrarCompraCompleta($items, $fecha, $hora, $metodo, $serie, $idproveedor, $idusuario)
     {
-        try {
-            $this->con->beginTransaction();
-
-
-            // 1. Registrar compra
-            $jsonProductos = json_encode($productos, JSON_UNESCAPED_UNICODE);
-            $idCompra = $this->registrarCompra($jsonProductos, $total, $fecha, $hora, $metodo, $serie, $idproveedor, $idusuario);
-            if (!is_numeric($idCompra) || $idCompra <= 0)
-                throw new Exception('Error al registrar compra');
-
-
-            // 2. Actualizar stock y registrar movimientos
-            foreach ($productos as $producto) {
-                $prod = $this->getProducto($producto['id']);
-                if (!$prod)
-                    throw new Exception('Producto no encontrado: ' . $producto['id']);
-
-
-                $nuevaCantidad = (int) $prod['cantidad'] + (int) $producto['cantidad'];
-                $rows = $this->actualizarStock($nuevaCantidad, $producto['id']);
-                if ($rows === false)
-                    throw new Exception('Error al actualizar stock ID: ' . $producto['id']);
-
-
-                $movimiento = 'Compra N°: ' . $idCompra . ' - ' . $metodo;
-                $movRows = $this->registrarMovimiento($movimiento, 'entrada', $producto['cantidad'], $nuevaCantidad, $producto['id'], $idusuario);
-                if ($movRows === false)
-                    throw new Exception('Error al registrar movimiento ID: ' . $producto['id']);
+        return $this->transaccion(function () use ($items, $fecha, $hora, $metodo, $serie, $idproveedor, $idusuario) {
+            $caja = $this->exigirCajaAbierta($idusuario);
+            $metodo = strtoupper(trim((string) $metodo));
+            if ($metodo !== 'CONTADO' && $metodo !== 'CREDITO') {
+                throw new NegocioException('METODO DE PAGO NO VALIDO');
             }
 
-
-            // 3. Si es credito, registrar credito
-            if (strtoupper($metodo) == 'CREDITO') {
-                $cre = $this->registrarCredito($total, $fecha, $hora, $idproveedor, $idusuario, $idCompra);
-                if ($cre === false)
-                    throw new Exception('Error al registrar credito para compra');
+            $lista = self::normalizarCarrito($items);   // ordenado por id
+            $productos = [];
+            $total = 0;
+            foreach ($lista as $idProducto => $item) {
+                $prod = $this->getProducto($idProducto);
+                if (!$prod) {
+                    throw new NegocioException('PRODUCTO NO ENCONTRADO: ' . $idProducto);
+                }
+                $productos[] = [
+                    'id' => $prod['id'],
+                    'nombre' => $prod['descripcion'],
+                    'precio' => $prod['precio_compra'],
+                    'cantidad' => $item['cantidad']
+                ];
+                $total += $prod['precio_compra'] * $item['cantidad'];
             }
 
-
-            $this->con->commit();
-            return $idCompra;
-        } catch (Exception $e) {
-            $this->con->rollBack();
-            error_log('[registrarCompraCompleta] ' . $e->getMessage());
-            return 0;
-        }
-    }
-    // --- Anular compra completa: devolver stock y registrar movimientos dentro de transacción ---
-    public function anularCompraCompleta($idCompra, $idUsuario)
-    {
-        try {
-            $this->con->beginTransaction();
-
-
-            // Obtener compra
-            $compra = $this->getCompra($idCompra);
-            if (empty($compra))
-                throw new Exception('Compra no encontrada: ' . $idCompra);
-
-
-            // Anular compra
-            $this->anular($idCompra);
-
-
-            // Restaurar stock y registrar movimientos
-            $productos = json_decode($compra['productos'], true);
-            if (is_array($productos)) {
-                foreach ($productos as $prod) {
-                    $prodActual = $this->getProducto($prod['id']);
-                    if (!$prodActual) {
-                        error_log('[anularCompraCompleta] producto no encontrado al restaurar stock ID: ' . $prod['id']);
-                        continue;
-                    }
-                    $nuevaCantidad = max(0, (int) $prodActual['cantidad'] - (int) $prod['cantidad']);
-                    $this->actualizarStock($nuevaCantidad, $prod['id']);
-                    $movimiento = 'Devolución Compra N°: ' . $idCompra;
-                    $this->registrarMovimiento($movimiento, 'salida', $prod['cantidad'], $nuevaCantidad, $prod['id'], $idUsuario);
+            // Compra al contado: el dinero sale de la caja, con la caja bloqueada
+            if ($metodo === 'CONTADO') {
+                $t = $this->getTotalesCaja($caja['id']);
+                if ($t['saldo'] + 0.0001 < $total) {
+                    throw new NegocioException('SALDO DISPONIBLE: ' . MONEDA . number_format($t['saldo'], 2));
                 }
             }
 
+            $idCompra = $this->insertar(
+                "INSERT INTO compras (productos, total, fecha, hora, metodo, serie, id_proveedor, id_usuario, id_caja) VALUES (?,?,?,?,?,?,?,?,?)",
+                [json_encode($productos, JSON_UNESCAPED_UNICODE), $total, $fecha, $hora, $metodo, $serie, $idproveedor, $idusuario, $caja['id']]
+            );
+            if (!is_numeric($idCompra) || $idCompra <= 0) {
+                throw new Exception('Error al registrar compra');
+            }
 
-            $this->con->commit();
+            foreach ($productos as $p) {
+                $nuevoStock = $this->aumentarStock($p['id'], $p['cantidad']);
+                $this->registrarMovimiento('Compra N°: ' . $idCompra . ' - ' . $metodo, 'entrada', $p['cantidad'], $nuevoStock, $p['id'], $idusuario);
+            }
+
+            if ($metodo === 'CREDITO') {
+                $this->registrarCredito($total, $fecha, $hora, $idproveedor, $idusuario, $idCompra);
+            }
+            return $idCompra;
+        });
+    }
+
+    // --- Anular compra completa: devolver stock y registrar movimientos dentro de transacción ---
+    public function anularCompraCompleta($idCompra, $idUsuario)
+    {
+        return $this->transaccion(function () use ($idCompra, $idUsuario) {
+            $compra = $this->select("SELECT * FROM compras WHERE id = ?", [$idCompra]);
+            if (empty($compra)) {
+                throw new NegocioException('COMPRA NO ENCONTRADA');
+            }
+            // Orden de bloqueo: caja de la compra -> compra -> credito -> productos
+            if (!empty($compra['id_caja'])) {
+                $cajaCompra = $this->getCajaPorId($compra['id_caja'], true);
+            }
+            $compra = $this->select("SELECT * FROM compras WHERE id = ? FOR UPDATE", [$idCompra]);
+            if ((int) $compra['estado'] !== 1) {
+                throw new NegocioException('LA COMPRA YA ESTA ANULADA');
+            }
+
+            if ($compra['metodo'] === 'CONTADO') {
+                // El egreso solo desaparece si la caja sigue abierta; si ya se cerro, la caja
+                // cerrada no se puede modificar.
+                if (empty($cajaCompra) || (int) $cajaCompra['estado'] !== 1) {
+                    throw new NegocioException('NO SE PUEDE ANULAR: LA COMPRA PERTENECE A UNA CAJA YA CERRADA');
+                }
+            } else {
+                $credito = $this->select("SELECT * FROM creditos_compras WHERE id_compra = ? FOR UPDATE", [$idCompra]);
+                if (!empty($credito)) {
+                    $abonado = (float) ($this->getAbonoCredito($credito['id'])['total'] ?? 0);
+                    if ($abonado > 0) {
+                        throw new NegocioException('NO SE PUEDE ANULAR: EL CREDITO YA TIENE ABONOS PAGADOS');
+                    }
+                    $this->ejecutar("UPDATE creditos_compras SET estado_credito = 2 WHERE id = ?", [$credito['id']]);
+                }
+            }
+
+            $filas = $this->ejecutar("UPDATE compras SET estado = 0 WHERE id = ? AND estado = 1", [$idCompra]);
+            if ($filas !== 1) {
+                throw new NegocioException('LA COMPRA YA ESTA ANULADA');
+            }
+
+            // Sacar de stock lo que entro. Si ya se vendio parte, NO se inventa stock: se rechaza.
+            $productos = json_decode($compra['productos'], true);
+            if (is_array($productos)) {
+                $agrupado = [];
+                foreach ($productos as $prod) {
+                    $agrupado[(int) $prod['id']] = ($agrupado[(int) $prod['id']] ?? 0) + (int) $prod['cantidad'];
+                }
+                ksort($agrupado);
+                foreach ($agrupado as $idProducto => $cantidad) {
+                    try {
+                        $nuevoStock = $this->descontarStock($idProducto, $cantidad, false);
+                    } catch (NegocioException $e) {
+                        throw new NegocioException('NO SE PUEDE ANULAR LA COMPRA, ya se vendio parte de la mercancia. ' . $e->getMessage());
+                    }
+                    $this->registrarMovimiento('Devolución Compra N°: ' . $idCompra, 'salida', $cantidad, $nuevoStock, $idProducto, $idUsuario);
+                }
+            }
             return true;
-        } catch (Exception $e) {
-            $this->con->rollBack();
-            error_log('[anularCompraCompleta] ' . $e->getMessage());
-            return false;
-        }
+        });
     }
 }
-?>
