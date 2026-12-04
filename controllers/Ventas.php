@@ -44,59 +44,60 @@ class Ventas extends Controller
 
     public function registrarVenta()
     {
+        header('Content-Type: application/json; charset=utf-8');
         $json = file_get_contents('php://input');
         $datos = json_decode($json, true);
 
-        if (empty($datos['productos'])) {
+        if (empty($datos['productos']) || !is_array($datos['productos'])) {
             echo json_encode(['msg' => 'CARRITO VACÍO', 'type' => 'warning']);
             return;
         }
-
-        // Validaciones iniciales
-        $verifcarCaja = $this->model->getCaja($this->id_usuario);
-        if (empty($verifcarCaja['monto_inicial'])) {
-            echo json_encode(['msg' => 'LA CAJA ESTÁ CERRADA', 'type' => 'warning']);
+        if (empty($datos['idCliente']) || !is_numeric($datos['idCliente'])) {
+            echo json_encode(['msg' => 'EL CLIENTE ES REQUERIDO', 'type' => 'warning']);
             return;
         }
 
-        // 1. Preparar datos y calcular total en UN SOLO ciclo en el controlador
         $productosParaModelo = [];
-        $total = 0;
         foreach ($datos['productos'] as $p) {
-            $subTotal = $p['precio'] * $p['cantidad'];
-            $total += $subTotal;
-            // Solo necesitamos ID, cantidad y precio para la lógica del modelo
             $productosParaModelo[] = [
-                'id' => $p['id'],
-                'cantidad' => $p['cantidad'],
-                'precio' => $p['precio']
+                'id' => $p['id'] ?? null,
+                'cantidad' => $p['cantidad'] ?? 0,
+                'precio' => $p['precio'] ?? null
             ];
         }
 
-        $resultSerie = $this->model->getSerie();
-        $numSerie = ($resultSerie['total'] == null) ? 1 : $resultSerie['total'] + 1;
-        $serie = $this->generate_numbers($numSerie, 1, 8)[0];
-
         $datosVenta = [
-            'total' => $total,
-            'metodo' => $datos['metodo'],
+            'metodo' => $datos['metodo'] ?? '',
             'descuento' => !empty($datos['descuento']) ? $datos['descuento'] : 0,
-            'serie' => $serie,
-            'idCliente' => $datos['idCliente'],
-            'pago' => $datos['pago']
+            'idCliente' => (int) $datos['idCliente'],
+            'pago' => $datos['pago'] ?? 0
         ];
 
-        // 2. Llamar al modelo optimizado
-        $idVenta = $this->model->procesarVentaEfectiva($datosVenta, $productosParaModelo, $this->id_usuario);
-
-        if ($idVenta > 0) {
-            echo json_encode(['msg' => 'VENTA GENERADA', 'type' => 'success', 'idVenta' => $idVenta]);
-            if (!empty($datos['impresion'])) {
-                $this->impresionDirecta($idVenta);
-            }
-        } else {
-            echo json_encode(['msg' => 'ERROR AL GENERAR LA VENTA o Stock Insuficiente', 'type' => 'error']);
+        // La venta (caja, stock, detalle, credito) se guarda en UNA transaccion.
+        try {
+            $idVenta = $this->model->procesarVentaEfectiva($datosVenta, $productosParaModelo, $this->id_usuario);
+        } catch (Throwable $e) {
+            echo json_encode($this->respuestaError($e, 'ERROR AL GENERAR LA VENTA'));
+            return;
         }
+
+        // La venta YA esta guardada. Si la impresora falla, solo se avisa:
+        // el cajero debe recibir "success" para que se limpie el carrito.
+        $respuesta = ['msg' => 'VENTA GENERADA', 'type' => 'success', 'idVenta' => $idVenta];
+        if (!empty($datos['impresion'])) {
+            $nivel = ob_get_level();
+            ob_start();
+            try {
+                $this->imprimirTicket($idVenta);
+            } catch (Throwable $e) {
+                error_log('[POS] No se pudo imprimir la venta ' . $idVenta . ': ' . $e->getMessage());
+                $respuesta['msg'] = 'VENTA GENERADA (no se pudo imprimir el ticket)';
+            }
+            while (ob_get_level() > $nivel) {
+                ob_end_clean();
+            }
+        }
+        echo json_encode($respuesta);
     }
 
     public function reporte($datos)
@@ -167,21 +168,29 @@ class Ventas extends Controller
 
     public function anular($idVenta)
     {
+        header('Content-Type: application/json; charset=utf-8');
         if (!is_numeric($idVenta)) {
             echo json_encode(['msg' => 'ID inválido', 'type' => 'error']);
             return;
         }
 
-        $res = $this->model->anularVentaCompleta($idVenta, $this->id_usuario);
-        if ($res) {
+        try {
+            $this->model->anularVentaCompleta((int) $idVenta, $this->id_usuario);
             echo json_encode(['msg' => 'VENTA ANULADA', 'type' => 'success']);
-        } else {
-            echo json_encode(['msg' => 'ERROR AL ANULAR LA VENTA', 'type' => 'error']);
+        } catch (Throwable $e) {
+            echo json_encode($this->respuestaError($e, 'ERROR AL ANULAR LA VENTA'));
         }
     }
 
 
+    // Endpoint del ticket (lo llama el navegador)
     public function impresionDirecta($idVenta)
+    {
+        $this->imprimirTicket($idVenta);
+        exit;
+    }
+
+    private function imprimirTicket($idVenta)
     {
         $empresa = $this->model->getEmpresa();
         $venta = $this->model->getVenta($idVenta);
@@ -244,8 +253,6 @@ class Ventas extends Controller
         $printer->cut();
         $printer->pulse();
         $printer->close();
-
-        exit;
     }
 
     public function verificarStock($idProducto)

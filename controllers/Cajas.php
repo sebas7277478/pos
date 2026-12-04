@@ -48,19 +48,16 @@ class Cajas extends Controller
         }
         $monto = (float) $monto;
 
-        $verificar = $this->model->getCaja($this->id_usuario);
-        if (!empty($verificar)) {
-            echo json_encode(['msg' => 'LA CAJA YA ESTA ABIERTA', 'type' => 'warning']);
-            exit;
-        }
-
-        $fecha_apertura = date('Y-m-d');
-        $data = $this->model->abrirCaja($monto, $fecha_apertura, $this->id_usuario);
-        if ($data > 0) {
-            echo json_encode(['msg' => 'CAJA ABIERTA', 'type' => 'success']);
-        } else {
-            http_response_code(500);
-            echo json_encode(['msg' => 'ERROR AL ABRIR LA CAJA', 'type' => 'error']);
+        try {
+            $data = $this->model->abrirCaja($monto, date('Y-m-d'), $this->id_usuario);
+            if ($data > 0) {
+                echo json_encode(['msg' => 'CAJA ABIERTA', 'type' => 'success']);
+            } else {
+                http_response_code(500);
+                echo json_encode(['msg' => 'ERROR AL ABRIR LA CAJA', 'type' => 'error']);
+            }
+        } catch (Throwable $e) {
+            echo json_encode($this->respuestaError($e, 'ERROR AL ABRIR LA CAJA'));
         }
         exit;
     }
@@ -96,15 +93,8 @@ class Cajas extends Controller
 
         $descripcion = strClean($_POST['descripcion']);
 
-        $verificarMonto = $this->getDatos();
-        $Ingresos = (float) ($verificarMonto['saldo'] ?? 0);
-        if ($monto > $Ingresos) {
-            http_response_code(400);
-            echo json_encode(['msg' => 'SALDO DISPONIBLE: ' . number_format($Ingresos, 2), 'type' => 'error']);
-            exit;
-        }
-
         $destino = null;
+        $destinoRel = null;
         if (!empty($_FILES['foto']) && $_FILES['foto']['error'] !== UPLOAD_ERR_NO_FILE) {
             $foto = $_FILES['foto'];
             $allowed = ['image/jpeg', 'image/jpg', 'image/png'];
@@ -145,12 +135,20 @@ class Cajas extends Controller
             $destino = $destinoRel;
         }
 
-        $data = $this->model->registraGasto($monto, $descripcion, $destino, $this->id_usuario);
-        if ($data > 0) {
-            echo json_encode(['msg' => 'GASTO REGISTRADO', 'type' => 'success']);
-        } else {
-            http_response_code(500);
-            echo json_encode(['msg' => 'ERROR AL REGISTRAR GASTOS', 'type' => 'error']);
+        try {
+            $data = $this->model->registraGasto($monto, $descripcion, $destino, $this->id_usuario);
+            if ($data > 0) {
+                echo json_encode(['msg' => 'GASTO REGISTRADO', 'type' => 'success']);
+            } else {
+                http_response_code(500);
+                echo json_encode(['msg' => 'ERROR AL REGISTRAR GASTOS', 'type' => 'error']);
+            }
+        } catch (Throwable $e) {
+            // si no se pudo guardar, no dejamos la foto huerfana
+            if ($destino && file_exists(__DIR__ . '/../' . $destinoRel)) {
+                @unlink(__DIR__ . '/../' . $destinoRel);
+            }
+            echo json_encode($this->respuestaError($e, 'ERROR AL REGISTRAR GASTOS'));
         }
         exit;
     }
@@ -180,18 +178,13 @@ class Cajas extends Controller
 
     public function getDatos()
     {
-        $ventas = (float) ($this->model->getVentas('total', $this->id_usuario)['total'] ?? 0);
-        $descuento = (float) ($this->model->getVentas('descuento', $this->id_usuario)['total'] ?? 0);
-        $apartados = (float) ($this->model->getApartados($this->id_usuario)['total'] ?? 0);
-        $creditos = (float) ($this->model->getAbonos($this->id_usuario)['total'] ?? 0);
-        $creditosCompras = (float) ($this->model->getAbonosCompras($this->id_usuario)['total'] ?? 0);
-        $compras = (float) ($this->model->getCompras($this->id_usuario)['total'] ?? 0);
-        $gastos = (float) ($this->model->getTotalGastos($this->id_usuario)['total'] ?? 0);
-        $montoInicial = (float) ($this->model->getCaja($this->id_usuario)['monto_inicial'] ?? 0);
-
-        $egresos = $compras + $gastos + $creditosCompras;
-        $ingresos = ($ventas + $apartados + $creditos) - $descuento;
-        $saldo = ($ingresos + $montoInicial) - $egresos;
+        // Totales de la caja ABIERTA del usuario, calculados por id_caja
+        $t = $this->model->getTotalesUsuario($this->id_usuario);
+        $egresos = $t['egresos'];
+        $ingresos = $t['ingresos'];
+        $montoInicial = $t['montoInicial'];
+        $gastos = $t['gastos'];
+        $saldo = $t['saldo'];
 
         return [
             'egresos' => $egresos,
@@ -232,21 +225,13 @@ class Cajas extends Controller
     public function cerrarCaja()
     {
         header('Content-Type: application/json; charset=utf-8');
-        $data = $this->getDatos();
-        $ventasInfo = $this->model->getTotalVentas($this->id_usuario);
-        $fecha_cierre = date('Y-m-d H:i:s');
-
-        $montoFinal = $data['saldo'];
-        $totalVentas = (int) ($ventasInfo['total'] ?? 0);
-        $egresos = $data['egresos'];
-        $gastos = $data['gastos'];
-
-        $result = $this->model->cerrarCaja($fecha_cierre, $montoFinal, $totalVentas, $egresos, $gastos, $this->id_usuario);
-        if ($result == 1) {
+        try {
+            // Todo el cierre (totales + cierre + marcar movimientos) ocurre en una
+            // sola transaccion con la caja bloqueada.
+            $this->model->cerrarCaja($this->id_usuario, date('Y-m-d H:i:s'));
             echo json_encode(['msg' => 'CAJA CERRADA', 'type' => 'success']);
-        } else {
-            http_response_code(500);
-            echo json_encode(['msg' => 'ERROR AL CERRAR LA CAJA', 'type' => 'error']);
+        } catch (Throwable $e) {
+            echo json_encode($this->respuestaError($e, 'ERROR AL CERRAR LA CAJA'));
         }
         exit;
     }
@@ -262,11 +247,21 @@ class Cajas extends Controller
         $data['empresa'] = $this->model->getEmpresa();
 
         $datos = $this->model->getHistorialCajas($idCaja);
-        $data['movimientos']['inicialDecimal'] = number_format($datos['monto_inicial'], 2);
-        $data['movimientos']['ingresosDecimal'] = number_format($datos['monto_final'], 2); 
-        $data['movimientos']['egresosDecimal'] = number_format($datos['egresos'], 2);
-        $data['movimientos']['gastosDecimal'] = number_format($datos['gastos'], 2);
-        $data['movimientos']['saldoDecimal'] = number_format($datos['monto_final'], 2);
+        if (empty($datos)) {
+            echo 'Pagina no Encontrada';
+            exit;
+        }
+        // monto_final guarda el SALDO de la caja (inicial + ingresos - egresos),
+        // por eso los ingresos se obtienen despejando.
+        $saldoFinal = (float) $datos['monto_final'];
+        $egresos = (float) $datos['egresos'];
+        $inicial = (float) $datos['monto_inicial'];
+        $ingresos = $saldoFinal + $egresos - $inicial;
+        $data['movimientos']['inicialDecimal'] = number_format($inicial, 2);
+        $data['movimientos']['ingresosDecimal'] = number_format($ingresos, 2);
+        $data['movimientos']['egresosDecimal'] = number_format($egresos, 2);
+        $data['movimientos']['gastosDecimal'] = number_format((float) $datos['gastos'], 2);
+        $data['movimientos']['saldoDecimal'] = number_format($saldoFinal, 2);
 
         $this->views->getView('cajas', 'reporte', $data);
 
