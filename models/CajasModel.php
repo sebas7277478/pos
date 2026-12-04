@@ -1,30 +1,34 @@
 <?php
-class CajasModel extends Query
+class CajasModel extends Operaciones
 {
     public function __construct()
     {
         parent::__construct();
     }
-    public function abrirCaja($monto, $fecha_apertura, $id_usuario)
-    {
-        try {
-            $this->con->beginTransaction();
 
-            $sql = "INSERT INTO cajas (monto_inicial, fecha_apertura, id_usuario) VALUES (?,?,?)";
-            $array = [$monto, $fecha_apertura, $id_usuario];
-            $result = $this->insertar($sql, $array);
-
-            $this->con->commit();
-            return $result;
-        } catch (Exception $e) {
-            $this->con->rollBack();
-            throw $e;
-        }
-    }
+    /** Caja abierta del usuario (sin bloquear). */
     public function getCaja($id_usuario)
     {
-        $sql = "SELECT * FROM cajas WHERE estado = ? AND id_usuario = ?";
-        return $this->select($sql, [1, $id_usuario]);
+        return $this->getCajaAbierta($id_usuario);
+    }
+
+    /**
+     * Abre una caja. Se bloquea la fila del usuario para que dos clics a la vez
+     * (o dos pestañas) no puedan dejar DOS cajas abiertas para el mismo usuario.
+     */
+    public function abrirCaja($monto, $fecha_apertura, $id_usuario)
+    {
+        return $this->transaccion(function () use ($monto, $fecha_apertura, $id_usuario) {
+            $u = $this->select("SELECT id FROM usuarios WHERE id = ? FOR UPDATE", [$id_usuario]);
+            if (empty($u)) {
+                throw new NegocioException('USUARIO NO VALIDO');
+            }
+            if (!empty($this->getCajaAbierta($id_usuario))) {
+                throw new NegocioException('LA CAJA YA ESTA ABIERTA');
+            }
+            $sql = "INSERT INTO cajas (monto_inicial, fecha_apertura, id_usuario) VALUES (?,?,?)";
+            return $this->insertar($sql, [$monto, $fecha_apertura, $id_usuario]);
+        });
     }
 
     public function getCajas()
@@ -33,120 +37,64 @@ class CajasModel extends Query
         return $this->selectAll($sql);
     }
 
+    /**
+     * Registra un gasto en la caja abierta del usuario, validando el saldo
+     * con la caja bloqueada (dos gastos simultaneos no pueden pasarse del saldo).
+     */
     public function registraGasto($monto, $descripcion, $destino, $id_usuario)
     {
-        try {
-            $this->con->beginTransaction();
-
-            $sql = "INSERT INTO gastos (monto, descripcion, foto, id_usuario) VALUES (?,?,?,?)";
-            $array = [$monto, $descripcion, $destino, $id_usuario];
-            $result = $this->insertar($sql, $array);
-
-            $this->con->commit();
-            return $result;
-        } catch (Exception $e) {
-            $this->con->rollBack();
-            throw $e;
-        }
+        return $this->transaccion(function () use ($monto, $descripcion, $destino, $id_usuario) {
+            $caja = $this->exigirCajaAbierta($id_usuario);
+            $t = $this->getTotalesCaja($caja['id']);
+            if ($monto > $t['saldo'] + 0.0001) {
+                throw new NegocioException('SALDO DISPONIBLE: ' . number_format($t['saldo'], 2));
+            }
+            return $this->registrarGasto($monto, $descripcion, $destino, $id_usuario, $caja['id']);
+        });
     }
+
     public function getGastos()
     {
         $sql = "SELECT * FROM gastos";
         return $this->selectAll($sql);
     }
-    public function getEmpresa()
-    {
-        $sql = "SELECT * FROM configuracion";
-        return $this->select($sql);
-    }
-    public function getVentas($campo, $id_usuario)
-    {
-        $sql = "SELECT SUM($campo) AS total FROM ventas WHERE metodo = 'CONTADO' AND estado = 1 AND apertura = 1 AND id_usuario = $id_usuario";
-        return $this->select($sql);
-    }
-    public function getApartados($id_usuario)
-    {
-        $sql = "SELECT SUM(d.monto) AS total FROM detalle_apartado d INNER JOIN apartados a ON d.id_apartado = a.id WHERE d.apertura = 1 AND a.id_usuario = $id_usuario";
-        return $this->select($sql);
-    }
-    public function getAbonos($id_usuario)
-    {
-        $sql = "SELECT SUM(a.abono) AS total FROM abonos a INNER JOIN creditos c ON a.id_credito = c.id INNER JOIN ventas v ON c.id_venta = v.id WHERE a.apertura = 1 AND a.id_usuario = $id_usuario";
-        return $this->select($sql);
-    }
-    public function getAbonosCompras($id_usuario)
-    {
-        $sql = "SELECT SUM(ac.abono) AS total FROM abonos_compras ac INNER JOIN creditos_compras crc ON ac.id_credito_compra = crc.id INNER JOIN compras c ON crc.id_compra = c.id WHERE ac.apertura = 1 AND c.id_usuario = $id_usuario";
-        return $this->select($sql);
-    }
-    public function getCompras($id_usuario)
-    {
-        $sql = "SELECT SUM(total) AS total FROM compras WHERE estado = 1 AND apertura = 1 AND metodo = 'CONTADO' AND id_usuario = $id_usuario";
-        return $this->select($sql);
-    }
-    public function getTotalGastos($id_usuario)
-    {
-        $sql = "SELECT SUM(monto) AS total FROM gastos WHERE apertura = 1 AND id_usuario = $id_usuario";
-        return $this->select($sql);
-    }
 
-    public function getTotalVentas($id_usuario)
+    /** Totales de la caja abierta del usuario (o ceros si no tiene). */
+    public function getTotalesUsuario($id_usuario)
     {
-        $sql = "SELECT COUNT(*) AS total FROM ventas WHERE apertura = 1 AND id_usuario = $id_usuario";
-        return $this->select($sql);
-    }
-
-    public function cerrarCaja($fecha_cierre, $montoFinal, $totalVentas, $egresos, $gastos, $id_usuario)
-    {
-        try {
-            $this->con->beginTransaction();
-
-            $sql = "UPDATE cajas SET fecha_cierre=?, monto_final=?, total_ventas=?, egresos=?, gastos=?, estado=? 
-                WHERE estado = ? AND id_usuario = ?";
-            $array = [$fecha_cierre, $montoFinal, $totalVentas, $egresos, $gastos, 0, 1, $id_usuario];
-            $this->save($sql, $array);
-
-            $tablas = ['compras', 'gastos', 'ventas', 'abonos', 'abonos_compras', 'detalle_apartado'];
-            foreach ($tablas as $tabla) {
-                $sqlTablas = "UPDATE $tabla SET apertura = ? WHERE id_usuario = ? AND apertura = ?";
-                $this->save($sqlTablas, [0, $id_usuario, 1]);
-            }
-
-            $this->con->commit();
-            return 1;
-        } catch (Exception $e) {
-            $this->con->rollBack();
-            return 0;
+        $caja = $this->getCajaAbierta($id_usuario);
+        if (empty($caja)) {
+            return ['egresos' => 0, 'ingresos' => 0, 'montoInicial' => 0, 'gastos' => 0, 'saldo' => 0, 'totalVentas' => 0];
         }
+        return $this->getTotalesCaja($caja['id']);
     }
 
-    public function actualizarApertura($table, $id_usuario, $useTransaction = true)
+    /**
+     * Cierra la caja abierta del usuario. La fila de la caja se bloquea, asi que una
+     * venta que llegue "al mismo tiempo" o entra antes del cierre (y se cuenta) o
+     * es rechazada (caja cerrada). Nunca queda a medias.
+     */
+    public function cerrarCaja($id_usuario, $fecha_cierre)
     {
-        try {
-            if ($useTransaction) {
-                $this->con->beginTransaction();
-            }
+        return $this->transaccion(function () use ($id_usuario, $fecha_cierre) {
+            $caja = $this->exigirCajaAbierta($id_usuario, 'NO HAY UNA CAJA ABIERTA');
+            $t = $this->getTotalesCaja($caja['id']);
 
-            $sql = "UPDATE $table SET apertura = ? WHERE id_usuario = ?";
-            $array = [0, $id_usuario];
-            $result = $this->save($sql, $array);
-
-            if ($useTransaction) {
-                $this->con->commit();
+            $filas = $this->ejecutar(
+                "UPDATE cajas SET fecha_cierre = ?, monto_final = ?, total_ventas = ?, egresos = ?, gastos = ?, estado = 0
+                 WHERE id = ? AND estado = 1",
+                [$fecha_cierre, $t['saldo'], $t['totalVentas'], $t['egresos'], $t['gastos'], $caja['id']]
+            );
+            if ($filas !== 1) {
+                throw new NegocioException('LA CAJA YA FUE CERRADA');
             }
-
-            return $result;
-        } catch (Exception $e) {
-            if ($useTransaction) {
-                $this->con->rollBack();
-            }
-            throw $e;
-        }
+            // (ya no se toca el campo "apertura": cada movimiento pertenece a su caja por id_caja)
+            return $t;
+        });
     }
 
     public function getHistorialCajas($idCaja)
     {
-        $sql = "SELECT * FROM cajas WHERE id = $idCaja";
-        return $this->select($sql);
+        return $this->select("SELECT * FROM cajas WHERE id = ?", [$idCaja]);
     }
 }

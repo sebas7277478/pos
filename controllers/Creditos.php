@@ -90,6 +90,7 @@ class Creditos extends Controller
 
     public function registrarAbono()
     {
+        header('Content-Type: application/json; charset=utf-8');
         $json = file_get_contents('php://input');
         $datos = json_decode($json, true);
 
@@ -100,10 +101,12 @@ class Creditos extends Controller
             if ($monto <= 0) {
                 $res = ['msg' => 'El monto debe ser mayor a 0', 'type' => 'warning'];
             } else {
-                $data = $this->model->registrarAbono($monto, $idCredito, $this->id_usuario);
-                $res = $data > 0
-                    ? ['msg' => 'ABONO REGISTRADO', 'type' => 'success']
-                    : ['msg' => 'ERROR AL REGISTRAR', 'type' => 'error'];
+                try {
+                    $this->model->registrarAbono($monto, $idCredito, $this->id_usuario);
+                    $res = ['msg' => 'ABONO REGISTRADO', 'type' => 'success'];
+                } catch (Throwable $e) {
+                    $res = $this->respuestaError($e, 'ERROR AL REGISTRAR');
+                }
             }
         } else {
             $res = ['msg' => 'TODOS LOS CAMPOS SON REQUERIDOS', 'type' => 'warning'];
@@ -137,7 +140,7 @@ class Creditos extends Controller
         $datos = json_decode($json, true);
 
         if (!empty($datos['idCredito']) && !empty($datos['monto_abonar'])) {
-            $idCliente = intval($datos['idCredito']);
+            $idCliente = intval($datos['idCredito']);   // el JS manda el id del CLIENTE en este campo
             $monto = floatval($datos['monto_abonar']);
 
             if ($monto <= 0) {
@@ -145,64 +148,11 @@ class Creditos extends Controller
                 exit;
             }
 
-            // OPTIMIZACIÓN: Obtener créditos con sus totales abonados en UNA SOLA CONSULTA
-            $creditos = $this->model->getCreditosActivosConAbonos($idCliente);
-
-            if (empty($creditos)) {
-                echo json_encode(['msg' => 'El cliente no tiene créditos activos', 'type' => 'warning']);
-                exit;
-            }
-
             try {
-                // OPTIMIZACIÓN: Preparar todos los abonos ANTES de insertar
-                $abonosParaInsertar = [];
-                $creditosParaActualizar = [];
-
-                foreach ($creditos as $credito) {
-                    if ($monto <= 0) {
-                        break;
-                    }
-
-                    $restante = $credito['restante'];
-
-                    if ($restante <= 0) {
-                        continue;
-                    }
-
-                    $abonoAplicado = min($restante, $monto);
-
-                    // Preparar datos para inserción batch
-                    $abonosParaInsertar[] = [
-                        'monto' => $abonoAplicado,
-                        'id_credito' => $credito['id']
-                    ];
-
-                    // Si el abono completa el crédito, marcarlo para actualización
-                    if ($restante - $abonoAplicado <= 0.01) {
-                        $creditosParaActualizar[] = $credito['id'];
-                    }
-
-                    $monto -= $abonoAplicado;
-                }
-
-                // OPTIMIZACIÓN: Una sola transacción para todo
-                $resultado = $this->model->registrarAbonosGlobalmente(
-                    $abonosParaInsertar,
-                    $creditosParaActualizar,
-                    $this->id_usuario
-                );
-
-                if ($resultado) {
-                    echo json_encode(['msg' => 'ABONO DISTRIBUIDO', 'type' => 'success']);
-                } else {
-                    echo json_encode(['msg' => 'ERROR AL DISTRIBUIR ABONO', 'type' => 'error']);
-                }
-            } catch (Exception $e) {
-                error_log("Error en abonarGlobalmente: " . $e->getMessage());
-                echo json_encode([
-                    'msg' => 'ERROR AL DISTRIBUIR ABONO',
-                    'type' => 'error'
-                ]);
+                $this->model->registrarAbonosGlobalmente($idCliente, $monto, $this->id_usuario);
+                echo json_encode(['msg' => 'ABONO DISTRIBUIDO', 'type' => 'success']);
+            } catch (Throwable $e) {
+                echo json_encode($this->respuestaError($e, 'ERROR AL DISTRIBUIR ABONO'));
             }
         } else {
             echo json_encode(['msg' => 'DATOS INSUFICIENTES', 'type' => 'error']);

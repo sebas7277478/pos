@@ -1,5 +1,5 @@
 <?php
-class InventariosModel extends Query
+class InventariosModel extends Operaciones
 {
     public function __construct()
     {
@@ -7,16 +7,17 @@ class InventariosModel extends Query
     }
 
     /**
-     * Devuelve todos los movimientos del usuario
+     * Movimientos de inventario de TODOS los usuarios (el stock es de la tienda, no de
+     * cada cajero). Sin filtro de mes se devuelven los 5000 mas recientes.
+     * ($id_usuario se conserva en la firma por compatibilidad, ya no filtra.)
      */
-    public function getMovimientos($id_usuario)
+    public function getMovimientos($id_usuario = null)
     {
-        $id = intval($id_usuario);
         $sql = "SELECT i.*, p.descripcion 
                 FROM inventario i 
                 INNER JOIN productos p ON i.id_producto = p.id 
-                WHERE i.id_usuario = $id
-                ORDER BY i.fecha DESC";
+                ORDER BY i.id DESC
+                LIMIT 5000";
         return $this->selectAll($sql);
     }
 
@@ -24,90 +25,55 @@ class InventariosModel extends Query
      * Devuelve movimientos filtrando por mes y año.
      * IMPORTANTE: casteamos $anio y $mes a int para prevenir inyección.
      */
-    public function getMovimientosMes($anio, $mes, $id_usuario)
+    public function getMovimientosMes($anio, $mes, $id_usuario = null)
     {
-        $a = intval($anio);
-        $m = intval($mes);
-        $id = intval($id_usuario);
-
         $sql = "SELECT i.*, p.descripcion 
                 FROM inventario i 
                 INNER JOIN productos p ON i.id_producto = p.id 
-                WHERE MONTH(i.fecha) = $m 
-                  AND YEAR(i.fecha) = $a 
-                  AND i.id_usuario = $id
-                ORDER BY i.fecha DESC";
-        return $this->selectAll($sql);
+                WHERE i.fecha >= ? AND i.fecha < DATE_ADD(?, INTERVAL 1 MONTH)
+                ORDER BY i.id DESC";
+        $desde = sprintf('%04d-%02d-01', intval($anio), intval($mes));
+        return $this->selectAll($sql, [$desde, $desde]);
     }
 
     /**
-     * Producto (single row) — usamos prepared statement
+     * Ajuste de inventario ATOMICO: suma o resta $cantidad (con signo) directamente en la
+     * base de datos y registra el movimiento, en una transaccion. Ya no se calcula
+     * "cantidad nueva" en PHP (eso pisaba las ventas hechas en paralelo).
      */
-    public function getProducto($idProducto)
+    public function procesarAjuste($idProducto, $cantidad, $id_usuario)
     {
-        $sql = "SELECT * FROM productos WHERE id = ?";
-        return $this->select($sql, [intval($idProducto)]);
+        return $this->transaccion(function () use ($idProducto, $cantidad, $id_usuario) {
+            $cantidad = (int) $cantidad;
+            if ($cantidad === 0) {
+                throw new NegocioException('LA CANTIDAD NO PUEDE SER 0');
+            }
+            if ($cantidad > 0) {
+                $stock = $this->aumentarStock($idProducto, $cantidad);
+                $accion = 'entrada';
+            } else {
+                try {
+                    $stock = $this->descontarStock($idProducto, abs($cantidad), false);
+                } catch (NegocioException $e) {
+                    throw new NegocioException('STOCK INSUFICIENTE (no se permite stock negativo)');
+                }
+                $accion = 'salida';
+            }
+            $this->registrarMovimiento('Ajuste de Inventario: ' . $accion, $accion, abs($cantidad), $stock, $idProducto, $id_usuario);
+            return $stock;
+        });
     }
 
     /**
-     * Actualiza la cantidad del producto
+     * Kardex de un producto (todos los usuarios)
      */
-    public function procesarAjusteConMovimiento($cantidadNueva, $idProducto, $movimiento, $accion, $cantidad, $id_usuario)
+    public function getKardex($idProducto, $id_usuario = null)
     {
-        try {
-            $this->con->beginTransaction();
-
-            // Actualizar producto
-            $sqlProd = "UPDATE productos SET cantidad = ? WHERE id = ?";
-            $this->save($sqlProd, [$cantidadNueva, $idProducto]);
-
-            // Registrar movimiento
-            $sqlMov = "INSERT INTO inventario (movimiento, accion, cantidad, stock_actual, id_producto, id_usuario) 
-                       VALUES (?,?,?,?,?,?)";
-            $this->insertar($sqlMov, [$movimiento, $accion, $cantidad, $cantidadNueva, $idProducto, $id_usuario]);
-
-            $this->con->commit();
-            return true;
-
-        } catch (Exception $e) {
-            $this->con->rollBack();
-            error_log("Error en procesarAjusteConMovimiento: " . $e->getMessage());
-            return false;
-        }
-    }
-
-    /**
-     * Registra movimiento en tabla inventario
-     */
-    public function registrarMovimiento($movimiento, $accion, $cantidad, $stockActual, $idProducto, $id_usuario)
-    {
-        $sql = "INSERT INTO inventario (movimiento, accion, cantidad, stock_actual, id_producto, id_usuario) VALUES (?,?,?,?,?,?)";
-        $array = [$movimiento, $accion, $cantidad, $stockActual, intval($idProducto), intval($id_usuario)];
-        return $this->insertar($sql, $array);
-    }
-
-    /**
-     * Kardex de un producto para un usuario
-     */
-    public function getKardex($idProducto, $id_usuario)
-    {
-        $idP = intval($idProducto);
-        $idU = intval($id_usuario);
         $sql = "SELECT i.accion, i.cantidad, i.stock_actual, i.fecha, p.descripcion 
                 FROM inventario i 
                 INNER JOIN productos p ON i.id_producto = p.id 
-                WHERE i.id_producto = $idP 
-                  AND i.id_usuario = $idU
-                ORDER BY i.fecha ASC";
-        return $this->selectAll($sql);
-    }
-
-    /**
-     * Configuración empresa
-     */
-    public function getEmpresa()
-    {
-        $sql = "SELECT * FROM configuracion LIMIT 1";
-        return $this->select($sql);
+                WHERE i.id_producto = ?
+                ORDER BY i.id ASC";
+        return $this->selectAll($sql, [intval($idProducto)]);
     }
 }

@@ -35,57 +35,35 @@ class Apartados extends Controller
     }
     public function registrarApartado()
     {
+        header('Content-Type: application/json; charset=utf-8');
         $json = file_get_contents('php://input');
         $datos = json_decode($json, true);
-        $array['productos'] = array();
-        $total = 0;
-        if (!empty($datos['productos'])) {
-            $fecha_create = date('Y-m-d');
-            $fecha_apartado = $datos['fecha_apartado'] . ' ' . date('H:i:s');
-            $fecha_retiro = $datos['fecha_retiro'] . ' 23:59:59';
-            $abono = $datos['abono'];
-            $color = $datos['color'];
-            $idCliente = $datos['idCliente'];
-            if (empty($idCliente)) {
-                $res = array('msg' => 'EL CLIENTE ES REQUERIDO', 'type' => 'warning');
-            } else if (empty($fecha_apartado)) {
-                $res = array('msg' => 'FECHA APARTADO ES REQUERIDO', 'type' => 'warning');
-            } else if (empty($fecha_retiro)) {
-                $res = array('msg' => 'FECHA RETIRO ES REQUERIDO', 'type' => 'warning');
-            } else if (empty($abono)) {
-                $res = array('msg' => 'ABONO ES REQUERIDO', 'type' => 'warning');
-            } else {
-                foreach ($datos['productos'] as $producto) {
-                    $result = $this->model->getProducto($producto['id']);
-                    $data['id'] = $result['id'];
-                    $data['nombre'] = $result['descripcion'];
-                    $data['precio'] = $result['precio_venta'];
-                    $data['cantidad'] = $producto['cantidad'];
-                    $subTotal = $result['precio_venta'] * $producto['cantidad'];
-                    array_push($array['productos'], $data);
-                    $total += $subTotal;
-                }
-                $datosProductos = json_encode($array['productos']);
-                $apartado = $this->model->registrarApartado($datosProductos, $fecha_create, $fecha_apartado, $fecha_retiro, $abono, $total, $color, $idCliente, $this->id_usuario);
-                if ($apartado > 0) {
-                    foreach ($datos['productos'] as $producto) {
-                        $result = $this->model->getProducto($producto['id']);
-                        //actualizar stock
-                        $nuevaCantidad = $result['cantidad'] - $producto['cantidad'];
-                        $totalVentas = $result['ventas'] + $producto['cantidad'];
-                        $this->model->actualizarStock($nuevaCantidad, $totalVentas, $result['id']);
-                        //movimientos
-                        $movimiento = 'Apartado N°: ' . $apartado;
-                        $this->model->registrarMovimiento($movimiento, 'salida', $producto['cantidad'], $nuevaCantidad, $producto['id'], $this->id_usuario);
-                    }
-                    $this->model->registrarDetalle($abono, $apartado, $this->id_usuario);
-                    $res = array('msg' => 'PRODUCTOS APARTADOS', 'type' => 'success', 'idApartado' => $apartado);
-                } else {
-                    $res = array('msg' => 'ERROR AL APARTAR LOS PRODUCTOS', 'type' => 'error');
-                }
-            }
+
+        if (empty($datos['productos']) || !is_array($datos['productos'])) {
+            echo json_encode(array('msg' => 'CARRITO VACIO', 'type' => 'warning'));
+            die();
+        }
+        $fecha_apartado = ($datos['fecha_apartado'] ?? '') . ' ' . date('H:i:s');
+        $fecha_retiro = ($datos['fecha_retiro'] ?? '') . ' 23:59:59';
+        $abono = $datos['abono'] ?? null;
+        $color = $datos['color'] ?? '';
+        $idCliente = $datos['idCliente'] ?? null;
+
+        if (empty($idCliente)) {
+            $res = array('msg' => 'EL CLIENTE ES REQUERIDO', 'type' => 'warning');
+        } else if (empty($datos['fecha_apartado'])) {
+            $res = array('msg' => 'FECHA APARTADO ES REQUERIDO', 'type' => 'warning');
+        } else if (empty($datos['fecha_retiro'])) {
+            $res = array('msg' => 'FECHA RETIRO ES REQUERIDO', 'type' => 'warning');
+        } else if (empty($abono)) {
+            $res = array('msg' => 'ABONO ES REQUERIDO', 'type' => 'warning');
         } else {
-            $res = array('msg' => 'CARRITO VACIO', 'type' => 'warning');
+            try {
+                $apartado = $this->model->registrarApartadoCompleto($datos['productos'], $fecha_apartado, $fecha_retiro, $abono, $color, $idCliente, $this->id_usuario);
+                $res = array('msg' => 'PRODUCTOS APARTADOS', 'type' => 'success', 'idApartado' => $apartado);
+            } catch (Throwable $e) {
+                $res = $this->respuestaError($e, 'ERROR AL APARTAR LOS PRODUCTOS');
+            }
         }
         echo json_encode($res);
         die();
@@ -151,13 +129,12 @@ class Apartados extends Controller
 
     public function procesarEntrega($idApartado)
     {
-        $apartado = $this->model->getApartado($idApartado);
-        $data = $this->model->procesarEntrega($apartado['total'], 0, $idApartado);
-        if ($data == 1) {
-            $this->model->actualizarDetalle($apartado['total'], $idApartado);
+        header('Content-Type: application/json; charset=utf-8');
+        try {
+            $this->model->procesarEntrega((int) $idApartado, $this->id_usuario);
             $res = array('msg' => 'PROCESADO CON ÉXITO', 'type' => 'success');
-        } else {
-            $res = array('msg' => 'ERROR AL PROCESAR', 'type' => 'error');
+        } catch (Throwable $e) {
+            $res = $this->respuestaError($e, 'ERROR AL PROCESAR');
         }
         echo json_encode($res, JSON_UNESCAPED_UNICODE);
         die();

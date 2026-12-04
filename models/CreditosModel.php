@@ -1,5 +1,5 @@
 <?php
-class CreditosModel extends Query
+class CreditosModel extends Operaciones
 {
     const ESTADO_COMPLETADO = 0;
     const ESTADO_PENDIENTE = 1;
@@ -40,38 +40,37 @@ class CreditosModel extends Query
         return $this->selectAll($sql, ["%$valor%", self::ESTADO_PENDIENTE]);
     }
 
+    /**
+     * Abono a UN credito. Requiere caja abierta del que cobra: el abono entra en SU caja.
+     * El credito queda bloqueado, asi dos abonos simultaneos no pueden pasarse de la deuda.
+     */
     public function registrarAbono($monto, $idCredito, $id_usuario)
     {
-        try {
-            $this->con->beginTransaction();
+        return $this->transaccion(function () use ($monto, $idCredito, $id_usuario) {
+            $caja = $this->exigirCajaAbierta($id_usuario, 'NO PUEDES COBRAR: TU CAJA ESTA CERRADA');
 
-            // Insertamos el abono
-            $sql = "INSERT INTO abonos (abono, id_credito, id_usuario) VALUES (?,?,?)";
-            $this->insertar($sql, [$monto, $idCredito, $id_usuario]);
-
-            // Verificamos deuda restante
-            $sqlCredito = "SELECT monto FROM creditos WHERE id = ?";
-            $credito = $this->select($sqlCredito, [$idCredito]);
-            $abonado = $this->getTotalAbonado($idCredito);
-            $restante = $credito['monto'] - $abonado;
-
-            if ($restante <= 0) {
-                $sqlUpdate = "UPDATE creditos SET estado = ? WHERE id = ?";
-                $this->save($sqlUpdate, [self::ESTADO_COMPLETADO, $idCredito]);
+            $credito = $this->select("SELECT * FROM creditos WHERE id = ? FOR UPDATE", [$idCredito]);
+            if (empty($credito) || (int) $credito['estado'] !== self::ESTADO_PENDIENTE) {
+                throw new NegocioException('EL CREDITO NO ESTA PENDIENTE');
+            }
+            $restante = (float) $credito['monto'] - (float) $this->getTotalAbonado($idCredito);
+            if ($monto > $restante + 0.005) {
+                throw new NegocioException('EL ABONO SUPERA LA DEUDA (restante: ' . number_format($restante, 2) . ')');
             }
 
-            $this->con->commit();
+            $this->insertar("INSERT INTO abonos (abono, id_credito, id_usuario, id_caja) VALUES (?,?,?,?)", [$monto, $idCredito, $id_usuario, $caja['id']]);
+
+            if ($restante - $monto < 0.01) {
+                $this->ejecutar("UPDATE creditos SET estado = ? WHERE id = ? AND estado = ?", [self::ESTADO_COMPLETADO, $idCredito, self::ESTADO_PENDIENTE]);
+            }
             return true;
-        } catch (Exception $e) {
-            $this->con->rollBack();
-            return false;
-        }
+        });
     }
 
     public function getCredito($idCredito)
     {
-        $sql = "SELECT cr.*, v.productos, cl.identidad, cl.num_identidad, cl.nombre, cl.telefono, cl.direccion FROM creditos cr INNER JOIN ventas v ON cr.id_venta = v.id INNER JOIN clientes cl ON v.id_cliente = cl.id WHERE cr.id = $idCredito";
-        return $this->select($sql);
+        $sql = "SELECT cr.*, v.productos, cl.identidad, cl.num_identidad, cl.nombre, cl.telefono, cl.direccion FROM creditos cr INNER JOIN ventas v ON cr.id_venta = v.id INNER JOIN clientes cl ON v.id_cliente = cl.id WHERE cr.id = ?";
+        return $this->select($sql, [(int) $idCredito]);
     }
 
     public function actualizarCredito($estado, $idCredito)
@@ -83,20 +82,14 @@ class CreditosModel extends Query
 
     public function getAbonos($idCredito)
     {
-        $sql = "SELECT * FROM abonos WHERE id_credito = $idCredito";
-        return $this->selectAll($sql);
+        $sql = "SELECT * FROM abonos WHERE id_credito = ?";
+        return $this->selectAll($sql, [(int) $idCredito]);
     }
 
     public function getHistorialAbonos()
     {
         $sql = "SELECT a.*, cli.num_identidad FROM abonos a INNER JOIN creditos c ON a.id_credito = c.id INNER JOIN ventas v ON c.id_venta = v.id INNER JOIN clientes cli ON v.id_cliente = cli.id";
         return $this->selectAll($sql);
-    }
-
-    public function getEmpresa()
-    {
-        $sql = "SELECT * FROM configuracion";
-        return $this->select($sql);
     }
 
     public function getResumenDeudaCliente($idCliente)
@@ -169,8 +162,8 @@ class CreditosModel extends Query
 
     public function getCliente($idCliente)
     {
-        $sql = "SELECT cl.* FROM clientes cl WHERE cl.id = $idCliente";
-        return $this->select($sql);
+        $sql = "SELECT cl.* FROM clientes cl WHERE cl.id = ?";
+        return $this->select($sql, [(int) $idCliente]);
     }
 
     public function getCreditosActivosConAbonos($idCliente)
@@ -190,39 +183,61 @@ class CreditosModel extends Query
         return $this->selectAll($sql, [$idCliente, self::ESTADO_PENDIENTE]);
     }
 
-    public function registrarAbonosGlobalmente($abonos, $creditosCompletados, $id_usuario)
+    /**
+     * Abono "global": reparte $monto entre los creditos pendientes del cliente (del mas
+     * antiguo al mas nuevo). Todo en una transaccion, con la caja del cajero y los creditos
+     * bloqueados; rechaza montos mayores a la deuda total.
+     */
+    public function registrarAbonosGlobalmente($idCliente, $monto, $id_usuario)
     {
-        try {
-            $this->con->beginTransaction();
+        return $this->transaccion(function () use ($idCliente, $monto, $id_usuario) {
+            $caja = $this->exigirCajaAbierta($id_usuario, 'NO PUEDES COBRAR: TU CAJA ESTA CERRADA');
 
-            // Preparar statement para inserción masiva
-            $sql = "INSERT INTO abonos (abono, id_credito, id_usuario, apertura) VALUES (?, ?, ?, 1)";
-            $stmt = $this->con->prepare($sql);
+            // ids pendientes del cliente (sin bloquear) y luego se bloquean solo los creditos, en orden
+            $ids = array_column($this->selectAll(
+                "SELECT cr.id FROM creditos cr INNER JOIN ventas v ON cr.id_venta = v.id WHERE v.id_cliente = ? AND cr.estado = ? ORDER BY cr.id",
+                [$idCliente, self::ESTADO_PENDIENTE]
+            ), 'id');
+            if (empty($ids)) {
+                throw new NegocioException('El cliente no tiene créditos activos');
+            }
+            $ph = implode(',', array_fill(0, count($ids), '?'));
+            $creditos = $this->selectAll(
+                "SELECT id, monto, estado FROM creditos WHERE id IN ($ph) ORDER BY id FOR UPDATE", $ids
+            );
 
-            // Insertar todos los abonos
-            foreach ($abonos as $abono) {
-                $stmt->execute([
-                    $abono['monto'],
-                    $abono['id_credito'],
-                    $id_usuario
-                ]);
+            $pendientes = [];
+            $deudaTotal = 0;
+            foreach ($creditos as $cr) {
+                if ((int) $cr['estado'] !== self::ESTADO_PENDIENTE) {
+                    continue;
+                }
+                $restante = (float) $cr['monto'] - (float) $this->getTotalAbonado($cr['id']);
+                if ($restante > 0.005) {
+                    $pendientes[] = ['id' => $cr['id'], 'restante' => $restante];
+                    $deudaTotal += $restante;
+                }
+            }
+            if (empty($pendientes)) {
+                throw new NegocioException('El cliente no tiene créditos activos');
+            }
+            if ($monto > $deudaTotal + 0.005) {
+                throw new NegocioException('EL ABONO SUPERA LA DEUDA (deuda: ' . number_format($deudaTotal, 2) . ')');
             }
 
-            // Actualizar créditos completados en una sola query si hay
-            if (!empty($creditosCompletados)) {
-                $placeholders = implode(',', array_fill(0, count($creditosCompletados), '?'));
-                $sqlUpdate = "UPDATE creditos SET estado = ? WHERE id IN ($placeholders)";
-
-                $params = array_merge([self::ESTADO_COMPLETADO], $creditosCompletados);
-                $this->save($sqlUpdate, $params);
+            $porAplicar = $monto;
+            foreach ($pendientes as $cr) {
+                if ($porAplicar <= 0.004) {
+                    break;
+                }
+                $aplicado = min($cr['restante'], $porAplicar);
+                $this->insertar("INSERT INTO abonos (abono, id_credito, id_usuario, id_caja) VALUES (?,?,?,?)", [$aplicado, $cr['id'], $id_usuario, $caja['id']]);
+                if ($cr['restante'] - $aplicado < 0.01) {
+                    $this->ejecutar("UPDATE creditos SET estado = ? WHERE id = ? AND estado = ?", [self::ESTADO_COMPLETADO, $cr['id'], self::ESTADO_PENDIENTE]);
+                }
+                $porAplicar -= $aplicado;
             }
-
-            $this->con->commit();
             return true;
-        } catch (Exception $e) {
-            $this->con->rollBack();
-            error_log("Error en registrarAbonosGlobalmente: " . $e->getMessage());
-            throw $e;
-        }
+        });
     }
 }
