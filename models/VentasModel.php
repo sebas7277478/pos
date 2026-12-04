@@ -1,44 +1,15 @@
 <?php
-class VentasModel extends Query
+class VentasModel extends Operaciones
 {
     public function __construct()
     {
         parent::__construct();
-    }
-    public function getProducto($idProducto)
-    {
-        $sql = "SELECT * FROM productos WHERE id = ?";
-        return $this->select($sql, [$idProducto]);
     }
     public function getProductoGanancia($id)
     {
         $sql = "SELECT precio_compra FROM productos WHERE id = ?";
         return $this->select($sql, [$id]);
     }
-    public function registrarVenta($productos, $total, $fecha, $hora, $metodo, $descuento, $serie, $pago, $idCliente, $idusuario)
-    {
-        $sql = "INSERT INTO ventas (productos, total, fecha, hora, metodo, descuento, serie, pago, id_cliente, id_usuario) VALUES (?,?,?,?,?,?,?,?,?,?)";
-        $array = array($productos, $total, $fecha, $hora, $metodo, $descuento, $serie, $pago, $idCliente, $idusuario);
-        return $this->insertar($sql, $array);
-    }
-    public function actualizarStock($cantidad, $ventas, $idProducto)
-    {
-        $sql = "UPDATE productos SET cantidad = ?, ventas=? WHERE id = ?";
-        $array = array($cantidad, $ventas, $idProducto);
-        return $this->save($sql, $array);
-    }
-    public function registrarCredito($monto, $fecha, $hora, $idVenta)
-    {
-        $sql = "INSERT INTO creditos (monto, fecha, hora, id_venta) VALUES (?,?,?,?)";
-        $array = array($monto, $fecha, $hora, $idVenta);
-        return $this->insertar($sql, $array);
-    }
-    public function getEmpresa()
-    {
-        $sql = "SELECT * FROM configuracion";
-        return $this->select($sql);
-    }
-
     public function getVenta($idVenta)
     {
         $sql = "SELECT v.*, c.identidad, c.num_identidad, c.nombre, c.telefono, c.correo, c.direccion FROM ventas v INNER JOIN clientes c ON v.id_cliente = c.id WHERE v.id = ?";
@@ -77,19 +48,6 @@ class VentasModel extends Query
 
     ////////////////////////////
 
-    public function anular($idVenta)
-    {
-        $sql = "UPDATE ventas SET estado = ? WHERE id = ?";
-        $array = array(0, $idVenta);
-        return $this->save($sql, $array);
-    }
-    public function anularCredito($idVenta)
-    {
-        $sql = "UPDATE creditos SET estado = ? WHERE id_venta = ?";
-        $array = array(2, $idVenta);
-        return $this->save($sql, $array);
-    }
-
     public function getSerie()
     {
         $sql = "SELECT MAX(id) AS total FROM ventas";
@@ -109,88 +67,72 @@ class VentasModel extends Query
         return $this->selectAll($sql, [$idVenta]);
     }
 
-    //movimiento
-    public function registrarMovimiento($movimiento, $accion, $cantidad, $stockActual, $idProducto, $id_usuario)
-    {
-        $sql = "INSERT INTO inventario (movimiento, accion, cantidad, stock_actual, id_producto, id_usuario) VALUES (?,?,?,?,?,?)";
-        $array = array($movimiento, $accion, $cantidad, $stockActual, $idProducto, $id_usuario);
-        return $this->insertar($sql, $array);
-    }
-
-    public function getCaja($id_usuario)
-    {
-        $sql = "SELECT * FROM cajas WHERE estado = 1 AND id_usuario = $id_usuario";
-        return $this->select($sql);
-    }
-
+    /**
+     * Registra una venta completa en UNA transaccion:
+     *  - exige caja abierta (la fila de la caja queda bloqueada hasta el commit,
+     *    asi un cierre de caja simultaneo espera a que esta venta termine)
+     *  - descuenta stock con UPDATE atomico (no puede quedar negativo ni perder unidades)
+     *  - guarda venta, venta_detalle (con ganancia), movimiento de inventario y credito
+     * Devuelve el id de la venta o lanza NegocioException / PDOException.
+     */
     public function procesarVentaEfectiva($datosVenta, $productos, $idUsuario)
     {
-        try {
-            $this->con->beginTransaction();
+        return $this->transaccion(function () use ($datosVenta, $productos, $idUsuario) {
+            $caja = $this->exigirCajaAbierta($idUsuario, 'LA CAJA ESTA CERRADA');
 
-            // 1. Insertar Cabecera de Venta
-            $sqlVenta = "INSERT INTO ventas (total, metodo, serie, descuento, pago, id_cliente, id_usuario, fecha, hora) VALUES (?,?,?,?,?,?,?,?,?)";
-            $idVenta = $this->insertar($sqlVenta, [
-                $datosVenta['total'],
-                $datosVenta['metodo'],
-                $datosVenta['serie'],
-                $datosVenta['descuento'],
-                $datosVenta['pago'],
-                $datosVenta['idCliente'],
-                $idUsuario,
-                date('Y-m-d'),
-                date('H:i:s')
-            ]);
-
-            if ($idVenta <= 0) {
-                throw new Exception("Error al registrar la venta.");
+            $metodo = strtoupper(trim((string) $datosVenta['metodo']));
+            if ($metodo !== 'CONTADO' && $metodo !== 'CREDITO') {
+                throw new NegocioException('METODO DE PAGO NO VALIDO');
             }
 
-            // 2. Insertar Detalles y Actualizar Stock en bloque
-            foreach ($productos as $p) {
-                // Obtenemos precio compra y stock actual en UNA sola consulta SQL
-                $stmt = $this->con->prepare(
-                    "SELECT precio_compra, cantidad 
-                            FROM productos 
-                            WHERE id = ? 
-                            FOR UPDATE"
-                );
-                $stmt->execute([$p['id']]);
-                $prodInfo = $stmt->fetch(PDO::FETCH_ASSOC);
-
-                if (empty($prodInfo) || $prodInfo['cantidad'] < $p['cantidad']) {
-                    throw new Exception("Stock insuficiente o producto no encontrado para ID " . $p['id']);
+            // Carrito normalizado: productos repetidos se juntan y se ordenan por id
+            $lista = self::normalizarCarrito($productos);
+            $total = 0;
+            foreach ($lista as $id => $item) {
+                if (!is_numeric($item['precio']) || (float) $item['precio'] < 0) {
+                    throw new NegocioException('PRECIO NO VALIDO');
                 }
+                $total += (float) $item['precio'] * $item['cantidad'];
+            }
+            $descuento = (float) ($datosVenta['descuento'] ?? 0);
+            if ($descuento < 0 || $descuento > $total + 0.0001) {
+                throw new NegocioException('DESCUENTO NO VALIDO');
+            }
+            $pago = is_numeric($datosVenta['pago'] ?? null) ? (float) $datosVenta['pago'] : 0;
 
-                $ganancia = ($p['precio'] - $prodInfo['precio_compra']) * $p['cantidad'];
+            // 1. Cabecera. La serie se asigna con el propio id => nunca se repite.
+            $idVenta = $this->insertar(
+                "INSERT INTO ventas (productos, total, metodo, serie, descuento, pago, id_cliente, id_usuario, fecha, hora, id_caja) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                ['[]', $total, $metodo, '', $descuento, $pago, $datosVenta['idCliente'], $idUsuario, date('Y-m-d'), date('H:i:s'), $caja['id']]
+            );
+            if ($idVenta <= 0) {
+                throw new Exception('No se pudo insertar la venta');
+            }
+            $this->ejecutar("UPDATE ventas SET serie = LPAD(id, 8, '0') WHERE id = ?", [$idVenta]);
 
-                // Insertar detalle de venta
-                $sqlDetalle = "INSERT INTO venta_detalle (id_venta, id_producto, cantidad, precio_venta, precio_compra, ganancia) VALUES (?,?,?,?,?,?)";
-                $this->insertar($sqlDetalle, [$idVenta, $p['id'], $p['cantidad'], $p['precio'], $prodInfo['precio_compra'], $ganancia]);
+            // 2. Detalle + stock (atomico) + movimiento
+            foreach ($lista as $idProducto => $item) {
+                $stock = $this->descontarStock($idProducto, $item['cantidad']);
+                $pc = $this->select("SELECT precio_compra FROM productos WHERE id = ?", [$idProducto]);
+                $precioCompra = (float) $pc['precio_compra'];
+                $ganancia = ((float) $item['precio'] - $precioCompra) * $item['cantidad'];
 
-                // Actualizar stock y ventas en una sola consulta SQL
-                $nuevoStock = $prodInfo['cantidad'] - $p['cantidad'];
-                $this->save("UPDATE productos SET cantidad = cantidad - ?, ventas = ventas + ? WHERE id = ?", [$p['cantidad'], $p['cantidad'], $p['id']]);
-
-                // Registrar movimiento de inventario
-                $movimiento = 'Venta N°: ' . $idVenta;
-                $this->registrarMovimiento($movimiento, 'salida', $p['cantidad'], $nuevoStock, $p['id'], $idUsuario);
+                $this->insertar(
+                    "INSERT INTO venta_detalle (id_venta, id_producto, cantidad, precio_venta, precio_compra, ganancia) VALUES (?,?,?,?,?,?)",
+                    [$idVenta, $idProducto, $item['cantidad'], $item['precio'], $precioCompra, $ganancia]
+                );
+                $this->registrarMovimiento('Venta N°: ' . $idVenta, 'salida', $item['cantidad'], $stock, $idProducto, $idUsuario);
             }
 
-            // 3. Si es crédito, registrar (simplificado)
-            if ($datosVenta['metodo'] == 'CREDITO') {
-                $montoCredito = $datosVenta['total'] - $datosVenta['descuento'];
-                $sqlCredito = "INSERT INTO creditos (monto, fecha, hora, id_venta) VALUES (?,?,?,?)";
-                $this->insertar($sqlCredito, [$montoCredito, date('Y-m-d'), date('H:i:s'), $idVenta]);
+            // 3. Credito
+            if ($metodo === 'CREDITO') {
+                $this->insertar(
+                    "INSERT INTO creditos (monto, fecha, hora, id_venta) VALUES (?,?,?,?)",
+                    [$total - $descuento, date('Y-m-d'), date('H:i:s'), $idVenta]
+                );
             }
-
-            $this->con->commit();
             return $idVenta;
-        } catch (Exception $e) {
-            $this->con->rollBack();
-            // log_error($e->getMessage()); // Usar un logger real
-            return false;
-        }
+        });
     }
 
     public function getPrecioCompra($idProducto)
@@ -209,72 +151,114 @@ class VentasModel extends Query
         )['total'] ?? 0;
     }
 
+    /**
+     * Anula una venta de forma idempotente y consistente con la caja:
+     *  - solo se anula si sigue activa (UPDATE ... WHERE estado = 1): anular dos veces
+     *    ya no devuelve el stock dos veces
+     *  - venta CONTADO de una caja ya cerrada: el dinero devuelto sale como gasto
+     *    "DEVOLUCION VENTA" de la caja ACTUAL de quien anula (la caja cerrada no se toca)
+     *  - venta a CREDITO: los abonos se CONSERVAN (el dinero entro en su caja) y lo
+     *    devuelto al cliente sale como gasto de la caja actual
+     * Los bloqueos se toman siempre en el mismo orden: cajas (por id) -> venta -> credito -> productos.
+     */
     public function anularVentaCompleta($idVenta, $idUsuario)
     {
-
-        try {
-
-            $this->con->beginTransaction();
-
-            // 0. Obtener venta y productos
-            $venta = $this->getVenta($idVenta);
-            if (empty($venta))
-                throw new Exception("Venta no encontrada: " . $idVenta);
-
-            // 1. Anular la venta (estado = 0)
-            $sqlAnularVenta = "UPDATE ventas SET estado = 0 WHERE id = ?";
-            $this->save($sqlAnularVenta, [$idVenta]);
-
-            // 2. Obtener el crédito asociado a la venta
-            $sqlCredito = "SELECT id FROM creditos WHERE id_venta = ?";
-            $credito = $this->select($sqlCredito, [$idVenta]);
-
-            if ($credito) {
-                $idCredito = $credito['id'];
-
-                // 3. Eliminar abonos relacionados al crédito
-                $sqlEliminarAbonos = "DELETE FROM abonos WHERE id_credito = ?";
-                $this->save($sqlEliminarAbonos, [$idCredito]);
-
-                // 4. Anular el crédito (cambiar estado a 2)
-                $sqlAnularCredito = "UPDATE creditos SET estado = 2 WHERE id = ?";
-                $this->save($sqlAnularCredito, [$idCredito]);
+        return $this->transaccion(function () use ($idVenta, $idUsuario) {
+            $venta = $this->select("SELECT * FROM ventas WHERE id = ?", [$idVenta]);
+            if (empty($venta)) {
+                throw new NegocioException('VENTA NO ENCONTRADA');
             }
 
-            // 5. Restaurar stock y registrar movimiento de entrada
-            $productos = $this->getDetalleVentaStock($idVenta);
+            // Bloquear las cajas involucradas en orden de id
+            $cajaUsuario = $this->getCajaAbierta($idUsuario);
+            $ids = [];
+            if (!empty($venta['id_caja'])) {
+                $ids[] = (int) $venta['id_caja'];
+            }
+            if (!empty($cajaUsuario)) {
+                $ids[] = (int) $cajaUsuario['id'];
+            }
+            $ids = array_values(array_unique($ids));
+            sort($ids);
+            foreach ($ids as $idCaja) {
+                $this->getCajaPorId($idCaja, true);
+            }
+            // releer ya con los bloqueos
+            $cajaUsuario = $this->getCajaAbierta($idUsuario);
+            $cajaVenta = !empty($venta['id_caja']) ? $this->getCajaPorId($venta['id_caja']) : null;
+            $cajaVentaAbierta = !empty($cajaVenta) && (int) $cajaVenta['estado'] === 1;
 
-            foreach ($productos as $prod) {
-
-                $prodActual = $this->getProducto($prod['id_producto']);
-                if (!$prodActual) continue;
-
-                $nuevaCantidad = $prodActual['cantidad'] + $prod['cantidad'];
-                $nuevasVentas  = max(0, $prodActual['ventas'] - $prod['cantidad']);
-
-                $this->actualizarStock($nuevaCantidad, $nuevasVentas, $prod['id_producto']);
-
-                $movimiento = 'Anulación Venta N°: ' . $idVenta;
-                $this->registrarMovimiento(
-                    $movimiento,
-                    'entrada',
-                    $prod['cantidad'],
-                    $nuevaCantidad,
-                    $prod['id_producto'],
-                    $idUsuario
-                );
+            $venta = $this->select("SELECT * FROM ventas WHERE id = ? FOR UPDATE", [$idVenta]);
+            if ((int) $venta['estado'] !== 1) {
+                throw new NegocioException('LA VENTA YA ESTA ANULADA');
             }
 
-            // Confirmar cambios
-            $this->con->commit();
+            $mensajeCaja = 'ABRE TU CAJA PARA PODER ANULAR ESTA VENTA (hay dinero que devolver)';
 
+            if ($venta['metodo'] === 'CREDITO') {
+                $credito = $this->select("SELECT * FROM creditos WHERE id_venta = ? FOR UPDATE", [$idVenta]);
+                if (!empty($credito)) {
+                    $abonado = (float) ($this->select("SELECT SUM(abono) AS t FROM abonos WHERE id_credito = ?", [$credito['id']])['t'] ?? 0);
+                    if ($abonado > 0) {
+                        if (empty($cajaUsuario)) {
+                            throw new NegocioException($mensajeCaja);
+                        }
+                        $this->registrarGasto($abonado, 'DEVOLUCION ABONOS VENTA N°: ' . $idVenta, null, $idUsuario, $cajaUsuario['id']);
+                    }
+                    $this->ejecutar("UPDATE creditos SET estado = 2 WHERE id = ?", [$credito['id']]);
+                }
+            } elseif (!$cajaVentaAbierta) {
+                // CONTADO cuya caja ya se cerro (o venta antigua sin caja): hay que devolver el dinero
+                $devolver = (float) $venta['total'] - (float) $venta['descuento'];
+                if ($devolver > 0) {
+                    if (empty($cajaUsuario)) {
+                        throw new NegocioException($mensajeCaja);
+                    }
+                    $this->registrarGasto($devolver, 'DEVOLUCION VENTA N°: ' . $idVenta, null, $idUsuario, $cajaUsuario['id']);
+                }
+            }
+
+            $filas = $this->ejecutar("UPDATE ventas SET estado = 0 WHERE id = ? AND estado = 1", [$idVenta]);
+            if ($filas !== 1) {
+                throw new NegocioException('LA VENTA YA ESTA ANULADA');
+            }
+
+            // Restaurar stock (ordenado por producto para no provocar deadlocks)
+            foreach ($this->lineasDeVenta($venta) as $linea) {
+                $nuevoStock = $this->aumentarStock($linea['id_producto'], $linea['cantidad'], true);
+                $this->registrarMovimiento('Anulación Venta N°: ' . $idVenta, 'entrada', $linea['cantidad'], $nuevoStock, $linea['id_producto'], $idUsuario);
+            }
             return true;
-        } catch (Exception $e) {
-            // Si hay error, revertir todo
-            $this->con->rollBack();
-            error_log("Error al anular venta completa: " . $e->getMessage());
-            return false;
+        });
+    }
+
+    /** Lineas de una venta: venta_detalle y, para ventas muy antiguas, el JSON de ventas.productos */
+    private function lineasDeVenta($venta)
+    {
+        $rows = $this->selectAll(
+            "SELECT id_producto, SUM(cantidad) AS cantidad FROM venta_detalle WHERE id_venta = ? GROUP BY id_producto ORDER BY id_producto",
+            [$venta['id']]
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[] = ['id_producto' => (int) $r['id_producto'], 'cantidad' => (int) round($r['cantidad'])];
         }
+        if (empty($out)) {
+            $json = json_decode((string) $venta['productos'], true);
+            if (is_array($json)) {
+                $agrupado = [];
+                foreach ($json as $p) {
+                    if (isset($p['id'], $p['cantidad'])) {
+                        $agrupado[(int) $p['id']] = ($agrupado[(int) $p['id']] ?? 0) + (int) $p['cantidad'];
+                    }
+                }
+                ksort($agrupado);
+                foreach ($agrupado as $id => $c) {
+                    $out[] = ['id_producto' => $id, 'cantidad' => $c];
+                }
+            }
+        }
+        return $out;
     }
 
     public function getVentasSinDetalle($limit = 50)

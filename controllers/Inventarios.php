@@ -112,52 +112,22 @@ class Inventarios extends Controller
         }
 
         $idProducto = intval($datos['idProducto']);
-        // cantidad puede ser decimal o entero, permitimos float negativo
-        if (!is_numeric($datos['cantidad'])) {
+        // Las cantidades de inventario son enteras (columna INT): 5 o -3
+        if (!is_numeric($datos['cantidad']) || (float) $datos['cantidad'] != (int) $datos['cantidad'] || (int) $datos['cantidad'] == 0) {
             http_response_code(400);
-            echo json_encode(['msg' => 'LA CANTIDAD DEBE SER NUMÉRICA', 'type' => 'warning']);
+            echo json_encode(['msg' => 'LA CANTIDAD DEBE SER UN ENTERO DISTINTO DE 0', 'type' => 'warning']);
             exit;
         }
-        $cantidad = floatval($datos['cantidad']);
+        $cantidad = (int) $datos['cantidad'];
 
-        // obtener producto y verificar existencia
-        $producto = $this->model->getProducto($idProducto);
-        if (empty($producto)) {
-            http_response_code(404);
-            echo json_encode(['msg' => 'PRODUCTO NO ENCONTRADO', 'type' => 'error']);
-            exit;
-        }
-
-        // calcular nueva cantidad
-        $nuevaCantidad = $producto['cantidad'] + $cantidad;
-        // opcional: evitar stock negativo (coméntalo si quieres permitir negativo)
-        if ($nuevaCantidad < 0) {
-            http_response_code(400);
-            echo json_encode(['msg' => 'STOCK INSUFICIENTE (no se permite stock negativo)', 'type' => 'error']);
-            exit;
-        }
-
-        $cantidadInventario = abs($cantidad);
-        $accion = ($cantidad > 0) ? 'entrada' : 'salida';
-        $movimiento = 'Ajuste de Inventario: ' . $accion;
-
-        $res = $this->model->procesarAjusteConMovimiento(
-            $nuevaCantidad,
-            $idProducto,
-            $movimiento,
-            $accion,
-            $cantidadInventario,
-            $this->id_usuario
-        );
-
-        if ($res) {
+        try {
+            // suma/resta atomica en la base de datos + movimiento, en una transaccion
+            $this->model->procesarAjuste($idProducto, $cantidad, $this->id_usuario);
             echo json_encode(['msg' => 'STOCK DEL PRODUCTO AJUSTADO', 'type' => 'success']);
-        } else {
-            http_response_code(500);
-            echo json_encode(['msg' => 'ERROR EN EL AJUSTE', 'type' => 'error']);
+        } catch (Throwable $e) {
+            echo json_encode($this->respuestaError($e, 'ERROR EN EL AJUSTE'));
         }
         exit;
-
     }
 
     /**

@@ -10,12 +10,10 @@ use Dompdf\Dompdf;
 
 class Compras extends Controller
 {
-    private $id_usuario, $caja;
+    private $id_usuario;
     public function __construct()
     {
         parent::__construct();
-        require_once 'controllers/Cajas.php';
-        $this->caja = new Cajas();
         if (session_status() === PHP_SESSION_NONE)
             session_start();
         if (empty($_SESSION['id_usuario'])) {
@@ -66,40 +64,13 @@ class Compras extends Controller
         }
 
 
-        // armado productos y total
-        $total = 0;
-        foreach ($datos['productos'] as $producto) {
-            $result = $this->model->getProducto($producto['id']);
-            if (!$result)
-                continue;
-            $dataP = [
-                'id' => $result['id'],
-                'nombre' => $result['descripcion'],
-                'precio' => $result['precio_compra'],
-                'cantidad' => $producto['cantidad']
-            ];
-            $subTotal = $result['precio_compra'] * $producto['cantidad'];
-            $array['productos'][] = $dataP;
-            $total += $subTotal;
-        }
-
-
-        // Si metodo contado validar saldo de caja
-        $saldo = $this->caja->getDatos();
-        if ($metodo == 'CONTADO' && ($saldo['saldo'] < $total)) {
-            echo json_encode(['msg' => 'SALDO DISPONIBLE: ' . MONEDA . number_format($saldo['saldo'], 2), 'type' => 'warning']);
-            die();
-        }
-
-
-        // Llamar al modelo que hace todo dentro de transacción
-        $idCompra = $this->model->registrarCompraCompleta($array['productos'], $total, $fecha, $hora, $metodo, $serie, $idproveedor, $this->id_usuario);
-
-
-        if ($idCompra > 0) {
+        // El modelo lee precios/nombres de la base de datos, valida la caja y el saldo
+        // y guarda compra + stock + movimientos + credito en UNA transaccion.
+        try {
+            $idCompra = $this->model->registrarCompraCompleta($datos['productos'], $fecha, $hora, $metodo, $serie, $idproveedor, $this->id_usuario);
             echo json_encode(['msg' => 'COMPRA GENERADA', 'type' => 'success', 'idCompra' => $idCompra]);
-        } else {
-            echo json_encode(['msg' => 'ERROR AL CREAR COMPRA', 'type' => 'error']);
+        } catch (Throwable $e) {
+            echo json_encode($this->respuestaError($e, 'ERROR AL CREAR COMPRA'));
         }
         die();
     }
@@ -169,12 +140,11 @@ class Compras extends Controller
             die();
         }
 
-
-        $res = $this->model->anularCompraCompleta($idCompra, $this->id_usuario);
-        if ($res) {
+        try {
+            $this->model->anularCompraCompleta((int) $idCompra, $this->id_usuario);
             echo json_encode(['msg' => 'COMPRA ANULADA', 'type' => 'success']);
-        } else {
-            echo json_encode(['msg' => 'ERROR AL ANULAR', 'type' => 'error']);
+        } catch (Throwable $e) {
+            echo json_encode($this->respuestaError($e, 'ERROR AL ANULAR'));
         }
         die();
     }
@@ -224,23 +194,20 @@ class Compras extends Controller
         }
 
 
-        $saldo = $this->caja->getDatos();
-        $fecha = $datos['fecha'];
-        $idCreditoCompra = $datos['idCreditoCompra'];
-        $monto = (float) strClean($datos['monto_abonar']);
+        $fecha = $datos['fecha'] ?? date('Y-m-d');
+        $idCreditoCompra = intval($datos['idCreditoCompra'] ?? 0);
+        $monto = (float) strClean($datos['monto_abonar'] ?? 0);
 
-
-        if ($saldo['saldo'] < $monto) {
-            echo json_encode(['msg' => 'SALDO DISPONIBLE: ' . MONEDA . $saldo['saldo'], 'type' => 'warning']);
+        if ($idCreditoCompra <= 0 || $monto <= 0) {
+            echo json_encode(['msg' => 'TODOS LOS CAMPOS SON REQUERIDOS', 'type' => 'warning']);
             die();
         }
 
-
-        $res = $this->model->registrarAbonoComprasSeguro($monto, $fecha, $idCreditoCompra, $this->id_usuario);
-        if ($res) {
+        try {
+            $this->model->registrarAbonoComprasSeguro($monto, $fecha, $idCreditoCompra, $this->id_usuario);
             echo json_encode(['msg' => 'PAGO REGISTRADO', 'type' => 'success']);
-        } else {
-            echo json_encode(['msg' => 'ERROR AL REGISTRAR', 'type' => 'error']);
+        } catch (Throwable $e) {
+            echo json_encode($this->respuestaError($e, 'ERROR AL REGISTRAR'));
         }
         die();
     }
