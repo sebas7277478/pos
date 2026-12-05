@@ -1,4 +1,20 @@
+Options -Indexes
+
 RewriteEngine on
+
+# --- Seguridad: archivos y carpetas internas no se sirven por URL ---
+# Respaldos y volcados SQL, documentación, dependencias de Composer, registros.
+<FilesMatch "\.(sql|md|lock|log|ini|sh|bak|dist)$|^composer\.json$|^\.">
+    Require all denied
+</FilesMatch>
+# Carpetas de código: solo se usan desde index.php, nunca directamente.
+RewriteRule ^(config|controllers|models|views|vendor|migraciones)(/|$) - [F,L]
+# Carpetas ocultas (.git, .vscode...): con .git expuesto se podría descargar todo el código.
+RewriteRule (^|/)\. - [F,L]
+# Scripts de prueba que no deben existir en producción.
+RewriteRule ^test_carga\.php$ - [F,L]
+
+# --- Rutas amigables: todo lo demás pasa por index.php ---
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^(.*)$ index.php?url=$1 [QSA,L]
