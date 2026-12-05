@@ -223,6 +223,24 @@ if (window.jQuery) {
     }
   });
   if (jQuery.fn.dataTable) {
+    // Seguridad: los datos de las tablas se muestran como TEXTO (un producto o cliente llamado
+    // "<script>..." no se ejecuta). Solo estas columnas, que arma el propio servidor, llevan HTML.
+    const COLUMNAS_HTML = ["acciones", "accion", "imagen", "foto", "estado"];
+    jQuery.extend(true, jQuery.fn.dataTable.defaults, {
+      columnDefs: [
+        {
+          targets: "_all",
+          render: function (dato, tipo, fila, meta) {
+            if (tipo !== "display" || dato === null || dato === undefined) return dato;
+            const columna = meta.settings.aoColumns[meta.col].mData;
+            if (COLUMNAS_HTML.includes(columna)) return dato;
+            // La dirección se guarda con formato (editor): se muestra solo su texto.
+            if (columna === "direccion") return escaparHtml(textoPlano(dato));
+            return escaparHtml(dato);
+          },
+        },
+      ],
+    });
     // En lugar del alert() nativo de DataTables, un aviso normal.
     jQuery.fn.dataTable.ext.errMode = "none";
     jQuery(document).on("error.dt", function (e, settings, techNote, message) {
