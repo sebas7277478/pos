@@ -6,13 +6,13 @@ class PrincipalModel extends Query{
     //datos para login
     public function getDatos($correo)
     {
-        $sql = "SELECT u.id, u.nombre, u.correo, u.perfil, u.clave, u.rol, u.estado, r.nombre, r.permisos FROM usuarios u INNER JOIN roles r ON u.rol = r.id WHERE u.correo = '$correo'";
-        return $this->select($sql);
+        $sql = "SELECT u.id, u.nombre, u.correo, u.perfil, u.clave, u.rol, u.estado, r.nombre, r.permisos FROM usuarios u INNER JOIN roles r ON u.rol = r.id WHERE u.correo = ?";
+        return $this->select($sql, array($correo));
     }
     public function verificarCorreo($correo)
     {
-        $sql = "SELECT id FROM usuarios WHERE correo = '$correo'";
-        return $this->select($sql);
+        $sql = "SELECT id FROM usuarios WHERE correo = ?";
+        return $this->select($sql, array($correo));
     }
 
     public function registrarToken($token, $correo)
@@ -24,8 +24,8 @@ class PrincipalModel extends Query{
 
     public function verificarToken($token)
     {
-        $sql = "SELECT id, token FROM usuarios WHERE token = '$token'";
-        return $this->select($sql);
+        $sql = "SELECT id, token FROM usuarios WHERE token = ?";
+        return $this->select($sql, array($token));
     }
 
     public function modificarClave($clave, $token)

@@ -5,13 +5,13 @@ class UsuariosModel extends Query{
     }
     public function getRoles($estado)
     {
-        $sql = "SELECT * FROM roles WHERE estado = $estado";
-        return $this->selectAll($sql);
+        $sql = "SELECT * FROM roles WHERE estado = ?";
+        return $this->selectAll($sql, array($estado));
     }
     public function getUsuarios($estado)
     {
-        $sql = "SELECT id, CONCAT(nombre, ' ', apellido) AS nombres, correo, telefono, direccion, rol FROM usuarios WHERE estado = $estado";
-        return $this->selectAll($sql);
+        $sql = "SELECT id, CONCAT(nombre, ' ', apellido) AS nombres, correo, telefono, direccion, rol FROM usuarios WHERE estado = ?";
+        return $this->selectAll($sql, array($estado));
     }
     public function registrar($nombres, $apellidos, $correo,
     $telefono, $direccion, $clave, $rol)
@@ -22,12 +22,16 @@ class UsuariosModel extends Query{
     }
     public function getValidar($campo, $valor, $accion, $id)
     {
-        if ($accion == 'registrar' && $id == 0) {
-            $sql = "SELECT id, correo, telefono FROM usuarios WHERE $campo = '$valor'";
-        }else{
-            $sql = "SELECT id, correo, telefono FROM usuarios WHERE $campo = '$valor' AND id != $id";
+        // $campo es siempre un nombre de columna fijo del controlador; se valida igual por seguridad.
+        if (!preg_match('/^[a-z_]+$/', $campo)) {
+            throw new InvalidArgumentException('Campo no válido');
         }
-        return $this->select($sql);
+        if ($accion == 'registrar' && $id == 0) {
+            $sql = "SELECT id, correo, telefono FROM usuarios WHERE $campo = ?";
+            return $this->select($sql, array($valor));
+        }
+        $sql = "SELECT id, correo, telefono FROM usuarios WHERE $campo = ? AND id != ?";
+        return $this->select($sql, array($valor, $id));
     }
     public function eliminar($estado, $id)
     {
@@ -37,8 +41,8 @@ class UsuariosModel extends Query{
     }
     public function editar($id)
     {
-        $sql = "SELECT id, nombre, apellido, correo, telefono, direccion, perfil, clave, fecha, rol FROM usuarios WHERE id = $id";
-        return $this->select($sql);
+        $sql = "SELECT id, nombre, apellido, correo, telefono, direccion, perfil, clave, fecha, rol FROM usuarios WHERE id = ?";
+        return $this->select($sql, array($id));
     }
     public function actualizar($nombres, $apellidos, $correo,
     $telefono, $direccion, $rol, $id)

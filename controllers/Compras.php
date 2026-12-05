@@ -46,12 +46,17 @@ class Compras extends Controller
 
 
         $idproveedor = $datos['idProveedor'] ?? null;
-        $indice = $datos['serie'] ?? null;
-        $numberSerie = $this->generate_numbers($indice, 1, 8);
+        // Serie de la factura del proveedor: si es numérica se rellena a 8 dígitos (como antes);
+        // si trae letras (ej: F-001) se guarda tal cual. Antes una serie con letras daba error 500.
+        $indice = trim((string) ($datos['serie'] ?? ''));
+        if (ctype_digit($indice)) {
+            $serie = $this->generate_numbers((int) $indice, 1, 8)[0];
+        } else {
+            $serie = mb_substr(strClean($indice), 0, 20); // columna VARCHAR(20)
+        }
         $fecha = date('Y-m-d');
         $hora = date('H:i:s');
         $metodo = $datos['metodo'] ?? null;
-        $serie = $numberSerie[0] ?? null;
 
 
         if (empty($idproveedor)) {

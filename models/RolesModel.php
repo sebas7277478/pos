@@ -10,8 +10,8 @@ class RolesModel extends Query{
     }
     public function getRoles($estado)
     {
-        $sql = "SELECT * FROM roles WHERE estado = $estado";
-        return $this->selectAll($sql);
+        $sql = "SELECT * FROM roles WHERE estado = ?";
+        return $this->selectAll($sql, array($estado));
     }
     public function registrar($nombre, $permisos)
     {
@@ -21,12 +21,16 @@ class RolesModel extends Query{
     }
     public function getValidar($campo, $valor, $accion, $id)
     {
-        if ($accion == 'registrar' && $id == 0) {
-            $sql = "SELECT id FROM roles WHERE $campo = '$valor'";
-        }else{
-            $sql = "SELECT id FROM roles WHERE $campo = '$valor' AND id != $id";
+        // $campo es siempre un nombre de columna fijo del controlador; se valida igual por seguridad.
+        if (!preg_match('/^[a-z_]+$/', $campo)) {
+            throw new InvalidArgumentException('Campo no válido');
         }
-        return $this->select($sql);
+        if ($accion == 'registrar' && $id == 0) {
+            $sql = "SELECT id FROM roles WHERE $campo = ?";
+            return $this->select($sql, array($valor));
+        }
+        $sql = "SELECT id FROM roles WHERE $campo = ? AND id != ?";
+        return $this->select($sql, array($valor, $id));
     }
     public function eliminar($estado, $idRol)
     {
@@ -37,8 +41,8 @@ class RolesModel extends Query{
 
     public function editar($idRol)
     {
-        $sql = "SELECT * FROM roles WHERE id = $idRol";
-        return $this->select($sql);
+        $sql = "SELECT * FROM roles WHERE id = ?";
+        return $this->select($sql, array($idRol));
     }
     public function actualizar($nombre, $permisos, $id)
     {

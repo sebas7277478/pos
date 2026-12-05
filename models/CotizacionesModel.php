@@ -5,8 +5,8 @@ class CotizacionesModel extends Query{
     }
     public function getProducto($idProducto)
     {
-        $sql = "SELECT * FROM productos WHERE id = $idProducto";
-        return $this->select($sql);
+        $sql = "SELECT * FROM productos WHERE id = ?";
+        return $this->select($sql, array($idProducto));
     }
     public function registrarCotizacion($productos, $total, $fecha, $hora, $metodo, $validez, $descuento, $idCliente)
     {
@@ -21,8 +21,8 @@ class CotizacionesModel extends Query{
     }
     public function getCotizacion($idCotizacion)
     {
-        $sql = "SELECT ct.*, cl.identidad, cl.num_identidad, cl.nombre, cl.telefono, cl.direccion FROM cotizaciones ct INNER JOIN clientes cl ON ct.id_cliente = cl.id WHERE ct.id = $idCotizacion";
-        return $this->select($sql);
+        $sql = "SELECT ct.*, cl.identidad, cl.num_identidad, cl.nombre, cl.telefono, cl.direccion FROM cotizaciones ct INNER JOIN clientes cl ON ct.id_cliente = cl.id WHERE ct.id = ?";
+        return $this->select($sql, array($idCotizacion));
     }
 
     public function getCotizaciones()
