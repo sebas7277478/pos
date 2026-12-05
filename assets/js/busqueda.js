@@ -278,10 +278,25 @@ function cambiarPrecio(idProducto, valor, input) {
 // ---------------------------------------------------------------------------
 // Búsqueda de productos
 // ---------------------------------------------------------------------------
+/**
+ * Busca por código y agrega al carrito. Acepta "cantidad*código" (ej. 3*7751234) para
+ * agregar varias unidades de una vez: se escribe "3*" y luego se escanea.
+ */
 async function buscarProducto(valor) {
     valor = valor.trim();
     if (valor === '') return;
     errorBusqueda.textContent = '';
+    let cantidad = 1;
+    const conCantidad = valor.match(/^(\d{1,5})\s*\*\s*(.+)$/);
+    if (conCantidad) {
+        cantidad = parseInt(conCantidad[1], 10);
+        valor = conCantidad[2].trim();
+        if (cantidad < 1) {
+            errorBusqueda.textContent = 'LA CANTIDAD DEBE SER MAYOR A 0';
+            inputBuscarCodigo.select();
+            return;
+        }
+    }
     const res = await api(base_url + 'productos/buscarPorCodigo/' + encodeURIComponent(valor));
     inputBuscarCodigo.value = '';
     inputBuscarCodigo.focus();
@@ -289,10 +304,35 @@ async function buscarProducto(valor) {
     if (res.estado) {
         const d = res.datos;
         const precio = carritoUsaPrecioCompra ? d.precio_compra : d.precio_venta;
-        agregarProducto(d.id, 1, d.cantidad, precio, d.descripcion, d.precio_compra);
+        agregarProducto(d.id, cantidad, d.cantidad, precio, d.descripcion, d.precio_compra);
     } else {
         errorBusqueda.textContent = 'CODIGO NO EXISTE: ' + valor;
     }
+}
+
+/** Cambia a búsqueda por código (F3) o por nombre (F4) y deja el cursor listo. */
+function modoBusqueda(porNombre) {
+    const radio = porNombre ? nombre : barcode;
+    radio.checked = true;
+    radio.click();
+}
+
+/** ¿Hay una ventana (SweetAlert o modal de Bootstrap) abierta? Entonces los atajos no actúan. */
+function hayVentanaAbierta() {
+    return !!document.querySelector('.swal2-popup.swal2-show:not(.swal2-toast), .modal.show');
+}
+
+async function confirmarVaciarCarrito() {
+    if (!listaCarrito.length) {
+        inputBuscarCodigo.focus();
+        return;
+    }
+    const ok = await confirmar('¿Vaciar el carrito?', 'Se quitarán todos los productos.', 'Sí, vaciar');
+    if (ok) {
+        vaciarCarrito();
+        alertaPersonalizada('success', 'CARRITO VACÍO');
+    }
+    setTimeout(() => inputBuscarCodigo.focus(), 50);
 }
 
 function configurarAutocompletar(selector, ruta) {
@@ -349,9 +389,26 @@ document.addEventListener('DOMContentLoaded', function () {
         if (e.key === 'Enter') {
             e.preventDefault();
             buscarProducto(e.target.value);
+        } else if (e.key === 'Escape') {
+            this.value = '';
+            errorBusqueda.textContent = '';
         }
     })
     inputBuscarCodigo.focus();
+
+    // Atajos comunes a todas las pantallas con carrito.
+    document.addEventListener('keydown', function (e) {
+        if (hayVentanaAbierta()) return;
+        if (e.key === 'F3') {
+            e.preventDefault();
+            modoBusqueda(false);
+        } else if (e.key === 'F4') {
+            e.preventDefault();
+            modoBusqueda(true);
+        }
+    });
+    const btnVaciarCarrito = document.querySelector('#btnVaciarCarrito');
+    if (btnVaciarCarrito) btnVaciarCarrito.addEventListener('click', confirmarVaciarCarrito);
 
     //autocomplete productos
     configurarAutocompletar('#buscarProductoNombre', 'productos/buscarPorNombre');

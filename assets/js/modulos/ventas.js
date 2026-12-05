@@ -16,6 +16,7 @@ const cambio = document.querySelector("#cambio");
 const serieVenta = document.querySelector("#serieVenta");
 
 const btnExcel = document.querySelector("#btnExcel");
+const pagoRapido = document.querySelector("#pagoRapido");
 
 const ID_CLIENTE_GENERICO = "1";
 
@@ -53,12 +54,32 @@ document.addEventListener("DOMContentLoaded", function () {
   //completar venta
   btnAccion.addEventListener("click", completarVenta);
 
-  // Atajo: F2 cobra la venta (con el foco en cualquier campo).
+  // Atajos de la venta (con el foco en cualquier campo): F2 cobrar, F8 pagar con, F9 cliente.
+  // F3/F4 (buscar por código/nombre) están en busqueda.js.
   document.addEventListener("keydown", function (e) {
+    if (hayVentanaAbierta()) return;
     if (e.key === "F2") {
       e.preventDefault();
       completarVenta();
+    } else if (e.key === "F8") {
+      e.preventDefault();
+      pagar_con.focus();
+      pagar_con.select();
+    } else if (e.key === "F9") {
+      e.preventDefault();
+      buscarCliente.focus();
+      buscarCliente.select();
     }
+  });
+  metodo.addEventListener("change", calcularCambio);
+
+  // Pago rápido: un clic pone el monto en "Pagar con"; Enter o F2 cobra.
+  pagoRapido.addEventListener("click", function (e) {
+    const btn = e.target.closest("button[data-monto]");
+    if (!btn) return;
+    pagar_con.value = btn.dataset.monto;
+    calcularCambio();
+    pagar_con.focus();
   });
 
   //cargar datos con el plugin datatables
@@ -140,6 +161,7 @@ function calcularCambio() {
 
   const total = descuentoValido ? redondear2(subtotal - valorDescuento) : subtotal;
   totalPagar.value = subtotal ? formatoMoneda(total) : "";
+  dibujarPagoRapido(total);
 
   const pago = aNumero(pagar_con.value);
   if (pagar_con.value.trim() === "" || isNaN(pago)) {
@@ -152,7 +174,41 @@ function calcularCambio() {
   const valorCambio = redondear2(pago - total);
   cambio.value = valorCambio.toFixed(2);
   // Pago insuficiente en contado: se marca en rojo.
-  cambio.classList.toggle("is-invalid", metodo.value === "CONTADO" && valorCambio < 0);
+  const insuficiente = metodo.value === "CONTADO" && valorCambio < 0;
+  cambio.classList.toggle("is-invalid", insuficiente);
+  cambio.classList.toggle("text-success", !insuficiente);
+  cambio.classList.toggle("text-danger", insuficiente);
+}
+
+/**
+ * Montos sugeridos para pagar: el exacto y los billetes "redondos" más cercanos por encima
+ * del total. Se calculan con la escala del total, así sirven para cualquier moneda
+ * (26.50 -> 30, 40, 50, 100; 18,700 -> 20,000, 50,000, 100,000).
+ */
+function sugerenciasPago(total) {
+  if (!(total > 0)) return [];
+  const billetes = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000];
+  const montos = [];
+  billetes.forEach((b) => {
+    if (b < total / 10) return; // billetes demasiado chicos para este total
+    const monto = Math.ceil(total / b) * b;
+    if (monto > total && !montos.includes(monto)) montos.push(monto);
+  });
+  return montos.sort((a, b) => a - b).slice(0, 4);
+}
+
+function dibujarPagoRapido(total) {
+  if (!pagoRapido) return;
+  if (metodo.value !== "CONTADO" || !(total > 0)) {
+    pagoRapido.innerHTML = "";
+    return;
+  }
+  const etiqueta = (n) => (Number.isInteger(n) ? n.toLocaleString("en-US") : formatoMoneda(n));
+  let html = `<button type="button" class="btn btn-sm btn-success" data-monto="${total.toFixed(2)}" title="Paga justo el total">Exacto</button>`;
+  sugerenciasPago(total).forEach((m) => {
+    html += `<button type="button" class="btn btn-sm btn-outline-secondary" data-monto="${m}">${etiqueta(m)}</button>`;
+  });
+  pagoRapido.innerHTML = html;
 }
 
 async function completarVenta() {
