@@ -73,9 +73,12 @@ class Admin extends Controller
             $correo = strClean($_POST['correo']);
             $direccion = strClean($_POST['direccion']);            
             $mensaje = strClean($_POST['mensaje']);
-            $logo = $_FILES['foto'];
+            $logo = $_FILES['foto'] ?? array('name' => '');
             $id = strClean($_POST['id']);
-            if (empty($ruc)) {
+            $errorLogo = !empty($logo['name']) ? errorImagenSubida($logo) : '';
+            if ($errorLogo !== '') {
+                $res = array('msg' => $errorLogo, 'type' => 'warning');
+            } else if (empty($ruc)) {
                 $res = array('msg' => 'EL RUC ES REQUERIDO', 'type' => 'warning');
             } else if (empty($nombre)) {
                 $res = array('msg' => 'EL NOMBRE ES REQUERIDO', 'type' => 'warning');

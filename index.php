@@ -35,6 +35,17 @@ function responderJsonYSalir($codigo, $datos)
 $esAjax = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest';
 $esPost = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 
+// Cookie de sesión: no legible desde JavaScript, no se envía desde otros sitios y,
+// con HTTPS, solo viaja cifrada. use_strict_mode rechaza ids de sesión inventados.
+ini_set('session.use_strict_mode', '1');
+ini_set('session.cookie_httponly', '1');
+ini_set('session.cookie_samesite', 'Lax');
+$esHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+if ($esHttps) {
+    ini_set('session.cookie_secure', '1');
+}
+
 session_start();
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
