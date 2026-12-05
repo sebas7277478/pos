@@ -295,6 +295,31 @@ async function buscarProducto(valor) {
     }
 }
 
+/** Cambia a búsqueda por código (F3) o por nombre (F4) y deja el cursor listo. */
+function modoBusqueda(porNombre) {
+    const radio = porNombre ? nombre : barcode;
+    radio.checked = true;
+    radio.click();
+}
+
+/** ¿Hay una ventana (SweetAlert o modal de Bootstrap) abierta? Entonces los atajos no actúan. */
+function hayVentanaAbierta() {
+    return !!document.querySelector('.swal2-popup.swal2-show:not(.swal2-toast), .modal.show');
+}
+
+async function confirmarVaciarCarrito() {
+    if (!listaCarrito.length) {
+        inputBuscarCodigo.focus();
+        return;
+    }
+    const ok = await confirmar('¿Vaciar el carrito?', 'Se quitarán todos los productos.', 'Sí, vaciar');
+    if (ok) {
+        vaciarCarrito();
+        alertaPersonalizada('success', 'CARRITO VACÍO');
+    }
+    setTimeout(() => inputBuscarCodigo.focus(), 50);
+}
+
 function configurarAutocompletar(selector, ruta) {
     if (!document.querySelector(selector)) return;
     $(selector).autocomplete({
@@ -349,9 +374,26 @@ document.addEventListener('DOMContentLoaded', function () {
         if (e.key === 'Enter') {
             e.preventDefault();
             buscarProducto(e.target.value);
+        } else if (e.key === 'Escape') {
+            this.value = '';
+            errorBusqueda.textContent = '';
         }
     })
     inputBuscarCodigo.focus();
+
+    // Atajos comunes a todas las pantallas con carrito.
+    document.addEventListener('keydown', function (e) {
+        if (hayVentanaAbierta()) return;
+        if (e.key === 'F3') {
+            e.preventDefault();
+            modoBusqueda(false);
+        } else if (e.key === 'F4') {
+            e.preventDefault();
+            modoBusqueda(true);
+        }
+    });
+    const btnVaciarCarrito = document.querySelector('#btnVaciarCarrito');
+    if (btnVaciarCarrito) btnVaciarCarrito.addEventListener('click', confirmarVaciarCarrito);
 
     //autocomplete productos
     configurarAutocompletar('#buscarProductoNombre', 'productos/buscarPorNombre');

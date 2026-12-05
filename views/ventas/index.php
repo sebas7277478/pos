@@ -51,7 +51,16 @@
                     <input class="form-control" type="text" id="buscarProductoNombreVentas" placeholder="Buscar Producto" autocomplete="off">
                 </div>
 
-                <span class="text-danger fw-bold mb-2" id="errorBusqueda"></span>
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <span class="text-danger fw-bold" id="errorBusqueda"></span>
+                    <small class="text-muted ms-auto" id="ayudaAtajos">
+                        <kbd>F3</kbd> Código · <kbd>F4</kbd> Nombre ·
+                        <kbd>F9</kbd> Cliente · <kbd>F8</kbd> Pagar con · <kbd>F2</kbd> Cobrar
+                    </small>
+                    <button class="btn btn-outline-danger btn-sm" type="button" id="btnVaciarCarrito" title="Quitar todos los productos">
+                        <i class="fas fa-trash"></i> Vaciar
+                    </button>
+                </div>
 
                 <!-- table productos -->
 
@@ -102,10 +111,12 @@
                             <span class="input-group-text"><i class="fas fa-dollar-sign"></i></span>
                             <input class="form-control" type="text" inputmode="decimal" id="pagar_con" placeholder="0.00" autocomplete="off">
                         </div>
+                        <!-- Pago rápido: "Exacto" y billetes cercanos al total (se calculan en ventas.js) -->
+                        <div class="d-flex flex-wrap gap-1 mb-2" id="pagoRapido" aria-label="Pago rápido"></div>
                         <label>Cambio</label>
                         <div class="input-group mb-2">
                             <span class="input-group-text"><i class="fas fa-dollar-sign"></i></span>
-                            <input class="form-control" type="text" id="cambio" placeholder="0.00" readonly>
+                            <input class="form-control fs-4 fw-bold text-success" type="text" id="cambio" placeholder="0.00" readonly>
                         </div>
                         <label>Vendedor</label>
                         <div class="input-group mb-2">
@@ -123,7 +134,7 @@
                         <label>Total a Pagar</label>
                         <div class="input-group mb-2">
                             <span class="input-group-text"><i class="fas fa-dollar-sign"></i></span>
-                            <input class="form-control" type="text" id="totalPagar" placeholder="Total Pagar" disabled>
+                            <input class="form-control fs-4 fw-bold" type="text" id="totalPagar" placeholder="Total Pagar" disabled>
                             <input class="form-control" type="hidden" id="totalPagarHidden">
                         </div>
 
