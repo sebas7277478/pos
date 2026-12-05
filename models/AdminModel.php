@@ -35,12 +35,14 @@ class AdminModel extends Query
 
     public function getTotales($table)
     {
+        $this->validarTabla($table);
         $sql = "SELECT COUNT(*) AS total FROM $table WHERE estado = 1";
         return $this->select($sql);
     }
 
     public function calcularVentasCompras($table, $desde, $hasta, $id_usuario)
     {
+        $this->validarTabla($table);
         $sql = "SELECT SUM(IF(MONTH(fecha) = 1, total, 0)) AS ene,
         SUM(IF(MONTH(fecha) = 2, total, 0)) AS feb,
         SUM(IF(MONTH(fecha) = 3, total, 0)) AS mar,
@@ -53,25 +55,26 @@ class AdminModel extends Query
         SUM(IF(MONTH(fecha) = 10, total, 0)) AS oct,
         SUM(IF(MONTH(fecha) = 11, total, 0)) AS nov,
         SUM(IF(MONTH(fecha) = 12, total, 0)) AS dic 
-        FROM $table WHERE fecha BETWEEN '$desde' AND '$hasta' AND id_usuario = $id_usuario";
-        return $this->select($sql);
+        FROM $table WHERE fecha BETWEEN ? AND ? AND id_usuario = ?";
+        return $this->select($sql, array($desde, $hasta, $id_usuario));
     }
 
     public function totalVentasCompras($table, $desde, $hasta, $id_usuario)
     {
-        $sql = "SELECT COUNT(*) AS total FROM $table WHERE fecha BETWEEN '$desde' AND '$hasta' AND estado = 1 AND id_usuario = $id_usuario";
-        return $this->select($sql);
+        $this->validarTabla($table);
+        $sql = "SELECT COUNT(*) AS total FROM $table WHERE fecha BETWEEN ? AND ? AND estado = 1 AND id_usuario = ?";
+        return $this->select($sql, array($desde, $hasta, $id_usuario));
     }
 
     public function topProductos($cantidad)
     {
-        $sql = "SELECT p.*, c.categoria FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id ORDER BY p.ventas DESC LIMIT $cantidad";
+        $sql = "SELECT p.*, c.categoria FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id ORDER BY p.ventas DESC LIMIT " . intval($cantidad);
         return $this->selectAll($sql);
     }
 
     public function nuevosProductos($cantidad)
     {
-        $sql = "SELECT p.*, c.categoria FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id ORDER BY p.id DESC LIMIT $cantidad";
+        $sql = "SELECT p.*, c.categoria FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id ORDER BY p.id DESC LIMIT " . intval($cantidad);
         return $this->selectAll($sql);
     }
 
@@ -89,8 +92,8 @@ class AdminModel extends Query
         SUM(IF(MONTH(fecha) = 10, monto, 0)) AS oct,
         SUM(IF(MONTH(fecha) = 11, monto, 0)) AS nov,
         SUM(IF(MONTH(fecha) = 12, monto, 0)) AS dic 
-        FROM gastos WHERE fecha BETWEEN '$desde' AND '$hasta' AND id_usuario = $id_usuario";
-        return $this->select($sql);
+        FROM gastos WHERE fecha BETWEEN ? AND ? AND id_usuario = ?";
+        return $this->select($sql, array($desde, $hasta, $id_usuario));
     }
 
     public function minimosProductos()

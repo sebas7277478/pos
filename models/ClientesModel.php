@@ -5,8 +5,8 @@ class ClientesModel extends Query{
     }
     public function getClientes($estado)
     {
-        $sql = "SELECT * FROM clientes WHERE estado = $estado";
-        return $this->selectAll($sql);
+        $sql = "SELECT * FROM clientes WHERE estado = ?";
+        return $this->selectAll($sql, array($estado));
     }
     public function registrar($identidad, $num_identidad, $nombre,
     $telefono, $correo, $direccion)
@@ -19,12 +19,16 @@ class ClientesModel extends Query{
 
     public function getValidar($campo, $valor, $accion, $id)
     {
-        if ($accion == 'registrar' && $id == 0) {
-            $sql = "SELECT id FROM clientes WHERE $campo = '$valor'";
-        }else{
-            $sql = "SELECT id FROM clientes WHERE $campo = '$valor' AND id != $id";
+        // $campo es siempre un nombre de columna fijo del controlador; se valida igual por seguridad.
+        if (!preg_match('/^[a-z_]+$/', $campo)) {
+            throw new InvalidArgumentException('Campo no válido');
         }
-        return $this->select($sql);
+        if ($accion == 'registrar' && $id == 0) {
+            $sql = "SELECT id FROM clientes WHERE $campo = ?";
+            return $this->select($sql, array($valor));
+        }
+        $sql = "SELECT id FROM clientes WHERE $campo = ? AND id != ?";
+        return $this->select($sql, array($valor, $id));
     }
 
     public function eliminar($estado, $idCliente)
@@ -35,8 +39,8 @@ class ClientesModel extends Query{
     }
     public function editar($idCliente)
     {
-        $sql = "SELECT * FROM clientes WHERE id = $idCliente";
-        return $this->select($sql);
+        $sql = "SELECT * FROM clientes WHERE id = ?";
+        return $this->select($sql, array($idCliente));
     }
 
     public function actualizar($identidad, $num_identidad, $nombre,
@@ -50,8 +54,8 @@ class ClientesModel extends Query{
 
     public function buscarPorNombre($valor)
     {
-        $sql = "SELECT id, nombre, telefono, direccion FROM clientes WHERE nombre LIKE '%".$valor."%' AND estado = 1 LIMIT 10";
-        return $this->selectAll($sql);
+        $sql = "SELECT id, nombre, telefono, direccion FROM clientes WHERE nombre LIKE ? AND estado = 1 LIMIT 10";
+        return $this->selectAll($sql, array('%' . $valor . '%'));
     }
 }
 

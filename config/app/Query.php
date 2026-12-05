@@ -51,6 +51,19 @@ class Query extends Conexion
         return $result->rowCount();
     }
 
+    /**
+     * Los nombres de tabla no se pueden pasar como parámetro (?) en SQL: solo se aceptan
+     * los de esta lista, para que nunca llegue texto arbitrario a la consulta.
+     */
+    protected function validarTabla($tabla)
+    {
+        $permitidas = array('usuarios', 'clientes', 'proveedor', 'productos', 'ventas', 'compras', 'medidas', 'categorias');
+        if (!in_array($tabla, $permitidas, true)) {
+            throw new InvalidArgumentException('Tabla no permitida: ' . $tabla);
+        }
+        return $tabla;
+    }
+
     // ---------------- tablas paginadas en el servidor ----------------
     /**
      * Respuesta para DataTables con serverSide: true. La búsqueda, el orden y la página

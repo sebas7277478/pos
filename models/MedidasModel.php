@@ -5,8 +5,8 @@ class MedidasModel extends Query{
     }
     public function getMedidas($estado)
     {
-        $sql = "SELECT * FROM medidas WHERE estado = $estado";
-        return $this->selectAll($sql);
+        $sql = "SELECT * FROM medidas WHERE estado = ?";
+        return $this->selectAll($sql, array($estado));
     }
     public function registrar($nombre, $nombre_corto)
     {
@@ -16,12 +16,16 @@ class MedidasModel extends Query{
     }
     public function getValidar($campo, $valor, $accion, $id)
     {
-        if ($accion == 'registrar' && $id == 0) {
-            $sql = "SELECT id FROM medidas WHERE $campo = '$valor'";
-        }else{
-            $sql = "SELECT id FROM medidas WHERE $campo = '$valor' AND id != $id";
+        // $campo es siempre un nombre de columna fijo del controlador; se valida igual por seguridad.
+        if (!preg_match('/^[a-z_]+$/', $campo)) {
+            throw new InvalidArgumentException('Campo no válido');
         }
-        return $this->select($sql);
+        if ($accion == 'registrar' && $id == 0) {
+            $sql = "SELECT id FROM medidas WHERE $campo = ?";
+            return $this->select($sql, array($valor));
+        }
+        $sql = "SELECT id FROM medidas WHERE $campo = ? AND id != ?";
+        return $this->select($sql, array($valor, $id));
     }
     public function eliminar($estado, $idMedida)
     {
@@ -32,8 +36,8 @@ class MedidasModel extends Query{
 
     public function editar($idMedida)
     {
-        $sql = "SELECT * FROM medidas WHERE id = $idMedida";
-        return $this->select($sql);
+        $sql = "SELECT * FROM medidas WHERE id = ?";
+        return $this->select($sql, array($idMedida));
     }
     public function actualizar($nombre, $nombre_corto, $id)
     {
