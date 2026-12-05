@@ -5,8 +5,8 @@ class ProveedorModel extends Query{
     }
     public function getProveedores($estado)
     {
-        $sql = "SELECT * FROM proveedor WHERE estado = $estado";
-        return $this->selectAll($sql);
+        $sql = "SELECT * FROM proveedor WHERE estado = ?";
+        return $this->selectAll($sql, array($estado));
     }
 
     public function registrar($ruc, $nombre, $telefono, $correo, $direccion)
@@ -17,12 +17,16 @@ class ProveedorModel extends Query{
     }
     public function getValidar($campo, $valor, $accion, $id)
     {
-        if ($accion == 'registrar' && $id == 0) {
-            $sql = "SELECT id FROM proveedor WHERE $campo = '$valor'";
-        }else{
-            $sql = "SELECT id FROM proveedor WHERE $campo = '$valor' AND id != $id";
+        // $campo es siempre un nombre de columna fijo del controlador; se valida igual por seguridad.
+        if (!preg_match('/^[a-z_]+$/', $campo)) {
+            throw new InvalidArgumentException('Campo no válido');
         }
-        return $this->select($sql);
+        if ($accion == 'registrar' && $id == 0) {
+            $sql = "SELECT id FROM proveedor WHERE $campo = ?";
+            return $this->select($sql, array($valor));
+        }
+        $sql = "SELECT id FROM proveedor WHERE $campo = ? AND id != ?";
+        return $this->select($sql, array($valor, $id));
     }
     public function eliminar($estado, $idProveedor)
     {
@@ -32,8 +36,8 @@ class ProveedorModel extends Query{
     }
     public function editar($idProveedor)
     {
-        $sql = "SELECT * FROM proveedor WHERE id = $idProveedor";
-        return $this->select($sql);
+        $sql = "SELECT * FROM proveedor WHERE id = ?";
+        return $this->select($sql, array($idProveedor));
     }
     public function actualizar($ruc, $nombre, $telefono, $correo, $direccion, $id)
     {
@@ -44,7 +48,7 @@ class ProveedorModel extends Query{
 
     public function buscarPorNombre($valor)
     {
-        $sql = "SELECT id, nombre, telefono, direccion FROM proveedor WHERE nombre LIKE '%".$valor."%' AND estado = 1 LIMIT 10";
-        return $this->selectAll($sql);
+        $sql = "SELECT id, nombre, telefono, direccion FROM proveedor WHERE nombre LIKE ? AND estado = 1 LIMIT 10";
+        return $this->selectAll($sql, array('%' . $valor . '%'));
     }
 }

@@ -13,6 +13,7 @@ class ProductosModel extends Query
 
     public function getDatos($table)
     {
+        $this->validarTabla($table);
         $sql = "SELECT * FROM $table WHERE estado = 1";
         return $this->selectAll($sql);
     }
@@ -39,6 +40,9 @@ class ProductosModel extends Query
 
     public function getValidar($campo, $valor, $accion, $id)
     {
+        if (!preg_match('/^[a-z_]+$/', $campo)) {
+            throw new InvalidArgumentException('Campo no válido');
+        }
         if ($accion == 'registrar' && $id == 0) {
             $sql = "SELECT id FROM productos WHERE $campo = ? LIMIT 1";
             return $this->select($sql, [$valor]);
