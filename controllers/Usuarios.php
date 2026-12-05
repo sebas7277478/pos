@@ -254,14 +254,25 @@ class Usuarios extends Controller
         $name = $foto['name'];
         $tmp = $foto['tmp_name'];
 
+        if (!empty($name)) {
+            $errorImagen = errorImagenSubida($foto);
+            if ($errorImagen !== '') {
+                echo json_encode(array('msg' => $errorImagen, 'type' => 'warning'), JSON_UNESCAPED_UNICODE);
+                die();
+            }
+        }
+
         $verificarPerfil = $this->model->editar($this->id_usuario);
         $destino = $verificarPerfil['perfil'];
+        // La foto anterior se borra solo después de guardar la nueva (antes se borraba primero
+        // y, si algo fallaba, el usuario quedaba sin foto).
+        $perfilAnterior = (!empty($destino) && strpos($destino, 'assets/images/perfil/') === 0
+            && stripos(basename($destino), 'default') !== 0)
+            ? 'assets/images/perfil/' . basename($destino) : '';
 
         if (!empty($name)) {
-            if (file_exists($destino)) {
-                unlink($destino);
-            }
-            $perfil = date('YmdHis') . $correo . '.jpg';
+            // Nombre sin datos del usuario (antes llevaba el correo dentro de la ruta).
+            $perfil = date('YmdHis') . '_' . (int) $this->id_usuario . '_' . bin2hex(random_bytes(3)) . '.jpg';
             $destino = 'assets/images/perfil/' . $perfil;
         }
 
@@ -285,8 +296,8 @@ class Usuarios extends Controller
                     if (empty($verificarTel)) {
                         $data = $this->model->modificarDatos($nombre, $apellidos, $correo, $telefono, $direccion, $hash, $destino, $this->id_usuario);
                         if ($data == 1) {
-                            if (!empty($name)) {
-                                move_uploaded_file($tmp, $destino);
+                            if (!empty($name) && move_uploaded_file($tmp, $destino) && $perfilAnterior && is_file($perfilAnterior)) {
+                                unlink($perfilAnterior);
                             }
                             $res = array('msg' => 'DATOS MODIFICADO', 'type' => 'success', 'clave' => false);
                         } else {
@@ -307,8 +318,8 @@ class Usuarios extends Controller
                             $hash = password_hash($claveNueva, PASSWORD_DEFAULT);
                             $data = $this->model->modificarDatos($nombre, $apellidos, $correo, $telefono, $direccion, $hash, $destino, $this->id_usuario);
                             if ($data == 1) {
-                                if (!empty($name)) {
-                                    move_uploaded_file($tmp, $destino);
+                                if (!empty($name) && move_uploaded_file($tmp, $destino) && $perfilAnterior && is_file($perfilAnterior)) {
+                                    unlink($perfilAnterior);
                                 }
                                 $res = array('msg' => 'DATOS MODIFICADO', 'type' => 'success', 'clave' => true);
                             } else {

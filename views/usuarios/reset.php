@@ -33,20 +33,29 @@
 										<div class="text-start">
 											<img src="<?php echo BASE_URL; ?>assets/images/logo-img.png" width="180" alt="">
 										</div>
-										<input type="hidden" id="token" value="<?php echo $data['seguridad']['token']; ?>">
-										<h4 class="mt-5 font-weight-bold">Genrate New Password</h4>
-										<p class="text-muted">We received your reset password request. Please enter your new password!</p>
+										<?php if ($data['enlaceInvalido']) { ?>
+										<h4 class="mt-5 font-weight-bold">Enlace no válido</h4>
+										<p class="text-muted">El enlace venció, ya se usó o está incompleto. Pida uno nuevo desde "¿Olvidaste tu contraseña?".</p>
+										<div class="d-grid gap-2">
+											<a href="<?php echo BASE_URL; ?>principal/forgot" class="btn btn-primary">Pedir un enlace nuevo</a>
+											<a href="<?php echo BASE_URL; ?>" class="btn btn-light"><i class='bx bx-arrow-back mr-1'></i>Volver al inicio</a>
+										</div>
+										<?php } else { ?>
+										<input type="hidden" id="token" value="<?php echo htmlspecialchars($data['token'], ENT_QUOTES); ?>">
+										<h4 class="mt-5 font-weight-bold">Nueva contraseña</h4>
+										<p class="text-muted">Escriba su nueva contraseña (mínimo 8 caracteres).</p>
 										<div class="mb-3 mt-5">
 											<label class="form-label">Nueva Clave <span class="text-danger fw-bold">*</span></label>
-											<input type="text" class="form-control" id="nueva_clave" placeholder="Enter new password" />
+											<input type="password" class="form-control" id="nueva_clave" placeholder="Nueva contraseña" autocomplete="new-password" />
 										</div>
 										<div class="mb-3">
 											<label class="form-label">Confirmar Clave <span class="text-danger fw-bold">*</span></label>
-											<input type="text" class="form-control" id="confirmar_clave" placeholder="Confirm password" />
+											<input type="password" class="form-control" id="confirmar_clave" placeholder="Repita la contraseña" autocomplete="new-password" />
 										</div>
 										<div class="d-grid gap-2">
-											<button type="button" class="btn btn-primary" id="btnAccion">Change Password</button> <a href="<?php echo BASE_URL; ?>" class="btn btn-light"><i class='bx bx-arrow-back mr-1'></i>Back to Login</a>
+											<button type="button" class="btn btn-primary" id="btnAccion">Cambiar contraseña</button> <a href="<?php echo BASE_URL; ?>" class="btn btn-light"><i class='bx bx-arrow-back mr-1'></i>Volver al inicio</a>
 										</div>
+										<?php } ?>
 									</div>
 								</div>
 							</div>

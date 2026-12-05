@@ -1,15 +1,14 @@
 -- ============================================================
 -- ESTRUCTURA INICIAL - base de datos `sistema` (instalación nueva)
 --
--- Incluye las tablas con las Fases 1 y 1b ya aplicadas (no hace falta correr
--- migracion_fase1.sql ni migracion_fase1b.sql sobre esta base), los permisos,
+-- Incluye las tablas con las Fases 1, 1b y 3 ya aplicadas (no hace falta correr
+-- migracion_fase1.sql, migracion_fase1b.sql ni migracion_fase3.sql sobre esta base), los permisos,
 -- los roles y una configuración genérica del negocio. NO incluye usuarios:
 -- ver migraciones/LEEME_seguridad.md para crear el primer administrador.
 --
 -- Uso:  mysql -u root -p -e "CREATE DATABASE sistema CHARACTER SET utf8mb4"
 --       mysql -u root -p sistema < migraciones/estructura.sql
 -- ============================================================
-/*M!999999\- enable the sandbox mode */ 
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
@@ -324,7 +323,7 @@ CREATE TABLE `productos` (
   `descripcion` text NOT NULL,
   `precio_compra` decimal(10,2) NOT NULL,
   `precio_venta` decimal(10,2) NOT NULL,
-  `vencimiento` date NOT NULL,
+  `vencimiento` date DEFAULT NULL,
   `cantidad` int(11) NOT NULL DEFAULT 0,
   `foto` varchar(100) DEFAULT NULL,
   `estado` int(11) NOT NULL DEFAULT 1,
@@ -443,7 +442,6 @@ CREATE TABLE `ventas` (
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
-/*M!999999\- enable the sandbox mode */ 
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;

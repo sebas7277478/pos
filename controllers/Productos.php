@@ -79,51 +79,87 @@ class Productos extends Controller
         $nombre = strClean($_POST['nombre']);
         $precio_compra = strClean($_POST['precio_compra']);
         $precio_venta = strClean($_POST['precio_venta']);
-        $vencimiento = strClean($_POST['vencimiento']);
+        $vencimiento = strClean($_POST['vencimiento'] ?? '');
+        // Vencimiento opcional: vacío = el producto no vence (se guarda NULL).
+        if ($vencimiento === '') {
+            $vencimiento = null;
+        } else {
+            $fechaVence = DateTime::createFromFormat('Y-m-d', $vencimiento);
+            if (!$fechaVence || $fechaVence->format('Y-m-d') !== $vencimiento) {
+                echo json_encode(["msg" => "FECHA DE VENCIMIENTO NO VÁLIDA", "type" => "warning"], JSON_UNESCAPED_UNICODE);
+                die();
+            }
+        }
         $id_medida = strClean($_POST['id_medida']);
         $id_categoria = strClean($_POST['id_categoria']);
         $id = strClean($_POST['id']);
 
-        $imgNombre = null;
-        $tmpFoto = $_FILES['imagen']['tmp_name'] ?? null;
-
-        if ($tmpFoto) {
-            $fecha = date("YmdHis");
-            $imgNombre = $fecha . ".jpg";
-            move_uploaded_file($tmpFoto, "Assets/images/productos/" . $imgNombre);
+        // Carpeta en minúsculas: en Linux "Assets" y "assets" son carpetas distintas.
+        $carpeta = 'assets/images/productos/';
+        $imgNombre = null; // ruta relativa de la foto nueva, como se guarda en la base
+        if (seSubioArchivo('foto')) {
+            $errorImagen = errorImagenSubida($_FILES['foto']);
+            if ($errorImagen !== '') {
+                echo json_encode(["msg" => $errorImagen, "type" => "warning"], JSON_UNESCAPED_UNICODE);
+                die();
+            }
+            // Sufijo aleatorio: dos productos guardados en el mismo segundo no comparten foto.
+            $imgNombre = $carpeta . date("YmdHis") . '_' . bin2hex(random_bytes(3)) . ".jpg";
         }
+        $guardarFoto = function () use ($imgNombre, $carpeta) {
+            return $imgNombre === null || move_uploaded_file($_FILES['foto']['tmp_name'], $imgNombre);
+        };
+        $borrarFotoNueva = function () use ($imgNombre) {
+            if ($imgNombre && is_file($imgNombre)) {
+                unlink($imgNombre);
+            }
+        };
+        // La foto guardada se identifica solo por su nombre dentro de la carpeta (nunca una ruta
+        // armada con datos externos) y la imagen por defecto no se borra.
+        $rutaFotoGuardada = function ($foto) use ($carpeta) {
+            $nombreArchivo = basename((string) $foto);
+            return ($nombreArchivo === '' || $nombreArchivo === 'default.png') ? '' : $carpeta . $nombreArchivo;
+        };
 
         if ($id == "") {
             // Validar si el código ya existe
             $existe = $this->model->getValidar("codigo", $codigo, "registrar", 0);
             if (!empty($existe)) {
                 $res = ["msg" => "EL CÓDIGO YA EXISTE", "type" => "warning"];
+            } elseif (!$guardarFoto()) {
+                $res = ["msg" => "NO SE PUDO GUARDAR LA IMAGEN", "type" => "error"];
             } else {
                 $res = $this->model->registrar($codigo, $nombre, $precio_compra, $precio_venta, $vencimiento, $id_medida, $id_categoria, $imgNombre);
-                $res = ($res > 0)
-                    ? ["msg" => "PRODUCTO REGISTRADO", "type" => "success"]
-                    : ["msg" => "ERROR AL REGISTRAR", "type" => "error"];
+                if ($res > 0) {
+                    $res = ["msg" => "PRODUCTO REGISTRADO", "type" => "success"];
+                } else {
+                    $borrarFotoNueva();
+                    $res = ["msg" => "ERROR AL REGISTRAR", "type" => "error"];
+                }
             }
         } else {
             // Editar producto
             $producto = $this->model->editar($id);
-
-            $fotoFinal = $imgNombre ?: $producto['foto']; // Mantener foto anterior si no suben nueva
-
-            $res = $this->model->actualizar($codigo, $nombre, $precio_compra, $precio_venta, $vencimiento, $id_medida, $id_categoria, $fotoFinal, $id);
-
-            if ($res == 1) {
-                // Solo borra la foto vieja si la actualización en BD fue exitosa y subieron una nueva
-                if ($imgNombre && $producto['foto'] && file_exists("Assets/images/productos/" . $producto['foto'])) {
-                    unlink("Assets/images/productos/" . $producto['foto']);
-                }
-                $res = ["msg" => "PRODUCTO MODIFICADO", "type" => "success"];
+            if (empty($producto)) {
+                $res = ["msg" => "EL PRODUCTO NO EXISTE", "type" => "warning"];
+            } elseif (!$guardarFoto()) {
+                $res = ["msg" => "NO SE PUDO GUARDAR LA IMAGEN", "type" => "error"];
             } else {
-                // Si falla y ya se subió una nueva imagen, la eliminamos para no dejar basura
-                if ($imgNombre && file_exists("Assets/images/productos/" . $imgNombre)) {
-                    unlink("Assets/images/productos/" . $imgNombre);
+                // Sin foto nueva: se mantiene la anterior, salvo que la hayan quitado en el formulario.
+                $quitoFoto = isset($_POST['foto_actual']) && $_POST['foto_actual'] === '';
+                $fotoFinal = $imgNombre ?: ($quitoFoto ? null : $producto['foto']);
+                $res = $this->model->actualizar($codigo, $nombre, $precio_compra, $precio_venta, $vencimiento, $id_medida, $id_categoria, $fotoFinal, $id);
+                if ($res == 1) {
+                    // Solo borra la foto vieja si la actualización fue exitosa y la foto cambió.
+                    $vieja = $rutaFotoGuardada($producto['foto']);
+                    if ($fotoFinal !== $producto['foto'] && $vieja && is_file($vieja)) {
+                        unlink($vieja);
+                    }
+                    $res = ["msg" => "PRODUCTO MODIFICADO", "type" => "success"];
+                } else {
+                    $borrarFotoNueva();
+                    $res = ["msg" => "ERROR AL MODIFICAR", "type" => "error"];
                 }
-                $res = ["msg" => "ERROR AL MODIFICAR", "type" => "error"];
             }
         }
 
