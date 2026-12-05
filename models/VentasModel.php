@@ -268,7 +268,7 @@ class VentasModel extends Operaciones
             WHERE id NOT IN (
                 SELECT DISTINCT id_venta FROM venta_detalle
             )
-            LIMIT $limit";
+            LIMIT " . intval($limit);
 
         return $this->selectAll($sql);
     }
