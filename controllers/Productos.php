@@ -198,6 +198,7 @@ class Productos extends Controller
         $data = $this->model->buscarPorNombre($valor);
         foreach ($data as $row) {
             $result['id'] = $row['id'];
+            $result['nombre'] = $row['descripcion'];
             $result['label'] = $row['descripcion'] . '    Stock:  ' . $row['cantidad'];
             $result['stock'] = $row['cantidad'];
             $result['precio_venta'] = $row['precio_venta'];
@@ -215,6 +216,7 @@ class Productos extends Controller
         $data = $this->model->buscarPorNombre($valor);
         foreach ($data as $row) {
             $result['id'] = $row['id'];
+            $result['nombre'] = $row['descripcion'];
             $result['label'] = $row['descripcion'] . '    Stock:  ' . $row['cantidad'] . '   $:  ' . $row['precio_venta'];
             $result['stock'] = $row['cantidad'];
             $result['precio_venta'] = $row['precio_venta'];
@@ -235,14 +237,22 @@ class Productos extends Controller
         $totalVenta = 0;
         if (!empty($datos)) {
             foreach ($datos as $producto) {
+                if (!is_array($producto) || empty($producto['id'])) {
+                    continue;
+                }
                 $result = $this->model->editar($producto['id']);
+                if (empty($result)) {
+                    continue; // el producto ya no existe
+                }
                 $data['id'] = $result['id'];
                 $data['nombre'] = $result['descripcion'];
+                $data['stock'] = $result['cantidad'];
+                $data['costo'] = $result['precio_compra'];
                 $data['precio_compra'] = number_format((empty($producto['precio'])) ? 0 : $producto['precio'], 2, '.', '');
                 $data['precio_venta'] = number_format((empty($producto['precio'])) ? 0 : $producto['precio'], 2, '.', '');
-                $data['cantidad'] = $producto['cantidad'];
-                $subTotalCompra = $data['precio_compra'] * $producto['cantidad'];
-                $subTotalVenta = $data['precio_venta'] * $producto['cantidad'];
+                $data['cantidad'] = (int) ($producto['cantidad'] ?? 0);
+                $subTotalCompra = $data['precio_compra'] * $data['cantidad'];
+                $subTotalVenta = $data['precio_venta'] * $data['cantidad'];
                 $data['subTotalCompra'] = number_format($subTotalCompra, 2);
                 $data['subTotalVenta'] = number_format($subTotalVenta, 2);
                 array_push($array['productos'], $data);

@@ -27,7 +27,7 @@
                     <div class="col-md-3 mb-2">
                         <div class="input-group">
                             <span class="input-group-text">Serie</span>
-                            <input class="form-control" type="text" value="<?php echo $data['serie'][0]; ?>" disabled>
+                            <input class="form-control" type="text" id="serieVenta" value="<?php echo $data['serie'][0]; ?>" disabled>
                         </div>
                     </div>
                     <div class="col-md-3">
@@ -100,7 +100,7 @@
                         <label>Pagar con</label>
                         <div class="input-group mb-2">
                             <span class="input-group-text"><i class="fas fa-dollar-sign"></i></span>
-                            <input class="form-control" type="text" id="pagar_con" placeholder="0.00" autocomplete="off" step="0.01" min="0.01">
+                            <input class="form-control" type="text" inputmode="decimal" id="pagar_con" placeholder="0.00" autocomplete="off">
                         </div>
                         <label>Cambio</label>
                         <div class="input-group mb-2">
@@ -117,7 +117,7 @@
                         <label>Descuento</label>
                         <div class="input-group mb-2">
                             <span class="input-group-text"><i class="fas fa-dollar-sign"></i></span>
-                            <input class="form-control" type="text" id="descuento" placeholder="Descuento" autocomplete="off">
+                            <input class="form-control" type="text" inputmode="decimal" id="descuento" placeholder="Descuento" autocomplete="off">
                         </div>
 
                         <label>Total a Pagar</label>
@@ -136,7 +136,7 @@
                         </div>
 
                         <div class="d-grid">
-                            <button class="btn btn-primary" type="button" id="btnAccion">Completar</button>
+                            <button class="btn btn-primary" type="button" id="btnAccion" title="Atajo: F2">Completar (F2)</button>
                         </div>
                     </div>
                 </div>

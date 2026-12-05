@@ -10,16 +10,8 @@ function comparacion() {
   }
   const anio = document.querySelector('#anio').value;
   const url = base_url + 'admin/comparacion/' + anio;
-  //hacer una instancia del objeto XMLHttpRequest 
-  const http = new XMLHttpRequest();
-  //Abrir una Conexion - POST - GET
-  http.open('GET', url, true);
-  //Enviar Datos
-  http.send();
-  //verificar estados
-  http.onreadystatechange = function () {
-    if (this.readyState == 4 && this.status == 200) {
-      const res = JSON.parse(this.responseText);
+  api(url).then((res) => {
+    if (!res) return;
 
       document.querySelector('#totalVentas').textContent = res.totalVentas.total;
       document.querySelector('#totalCompras').textContent = res.totalCompras.total;
@@ -84,24 +76,15 @@ function comparacion() {
           }
         }
       });
-    }
-  }
+      });
 
 
 }
 
 function topProductos() {
   const url = base_url + 'admin/topProductos';
-  //hacer una instancia del objeto XMLHttpRequest 
-  const http = new XMLHttpRequest();
-  //Abrir una Conexion - POST - GET
-  http.open('GET', url, true);
-  //Enviar Datos
-  http.send();
-  //verificar estados
-  http.onreadystatechange = function () {
-    if (this.readyState == 4 && this.status == 200) {
-      const res = JSON.parse(this.responseText);
+  api(url).then((res) => {
+    if (!res) return;
 
       var ctx = document.getElementById("topProductos").getContext('2d');
 
@@ -166,8 +149,7 @@ function topProductos() {
       });
 
 
-    }
-  }
+      });
 
 }
 
@@ -178,16 +160,8 @@ function reporteGastos() {
   }
   const anio = document.querySelector('#anioGasto').value;
   const url = base_url + 'admin/gastos/' + anio;
-  //hacer una instancia del objeto XMLHttpRequest 
-  const http = new XMLHttpRequest();
-  //Abrir una Conexion - POST - GET
-  http.open('GET', url, true);
-  //Enviar Datos
-  http.send();
-  //verificar estados
-  http.onreadystatechange = function () {
-    if (this.readyState == 4 && this.status == 200) {
-      const res = JSON.parse(this.responseText);
+  api(url).then((res) => {
+    if (!res) return;
       var ctx = document.getElementById('gastos').getContext('2d');
 
       var gradientStroke1 = ctx.createLinearGradient(0, 0, 0, 300);
@@ -228,24 +202,15 @@ function reporteGastos() {
           }
         }
       });
-    }
-  }
+      });
 
 
 }
 
 function stockMinimo() {
   const url = base_url + 'admin/minimosProductos';
-  //hacer una instancia del objeto XMLHttpRequest 
-  const http = new XMLHttpRequest();
-  //Abrir una Conexion - POST - GET
-  http.open('GET', url, true);
-  //Enviar Datos
-  http.send();
-  //verificar estados
-  http.onreadystatechange = function () {
-    if (this.readyState == 4 && this.status == 200) {
-      const res = JSON.parse(this.responseText);
+  api(url).then((res) => {
+    if (!res) return;
 
       var ctx = document.getElementById("stockMinimo").getContext('2d');
 
@@ -295,8 +260,7 @@ function stockMinimo() {
         }
       });
 
-    }
-  }
+      });
 
 
 }

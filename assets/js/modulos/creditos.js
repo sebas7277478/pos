@@ -58,12 +58,15 @@ document.addEventListener("DOMContentLoaded", function () {
           errorCliente.textContent =
             data.length > 0 ? "" : "EL CLIENTE NO TIENE CREDITOS";
         },
+        error: function () {
+          response([]);
+        },
       });
     },
     minLength: 2,
     select: function (event, ui) {
       telefonoCliente.value = ui.item.telefono;
-      direccionCliente.innerHTML = ui.item.direccion;
+      direccionCliente.textContent = textoPlano(ui.item.direccion);
       idCredito.value = ui.item.id;
       abonado.value = ui.item.abonado;
       restante.value = ui.item.restante;
@@ -87,76 +90,47 @@ document.addEventListener("DOMContentLoaded", function () {
     modalAbono.show();
   });
 
-  btnAccion.addEventListener("click", function () {
-    if (monto_abonar.value == "") {
-      alertaPersonalizada("warning", "INGRESE EL MONTO");
-    } else if (
-      idCredito.value == "" &&
-      cliente.value == "" &&
-      telefonoCliente.value == ""
-    ) {
+  btnAccion.addEventListener("click", async function () {
+    const monto = aNumero(monto_abonar.value);
+    if (monto_abonar.value == "" || isNaN(monto) || monto <= 0) {
+      alertaPersonalizada("warning", "INGRESE UN MONTO VÁLIDO");
+      monto_abonar.focus();
+      return;
+    }
+    if (idCredito.value == "") {
       alertaPersonalizada("warning", "BUSCA Y SELECCIONA CLIENTE");
-    } else if (parseFloat(restante.value) < parseFloat(monto_abonar.value)) {
-      alertaPersonalizada("warning", "INGRESE MENOR A RESTANTE");
-    } else {
-      //const url = base_url + 'creditos/registrarAbono';
-      const url = base_url + "creditos/abonarGlobalmente";
-      //hacer una instancia del objeto XMLHttpRequest
-      const http = new XMLHttpRequest();
-      //Abrir una Conexion - POST - GET
-      http.open("POST", url, true);
-      //Enviar Datos
-      http.send(
-        JSON.stringify({
-          idCredito: idCredito.value,
-          monto_abonar: monto_abonar.value,
-        })
-      );
-      //verificar estados
-      http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-          try {
-            const res = JSON.parse(this.responseText);
-            alertaPersonalizada(res.type, res.msg);
-            if (res.type == "success") {
-              const tempIdCliente = idCredito.value;
-              modalAbono.hide();
-              tblCreditos.ajax.reload();
-              tblAbonos.ajax.reload();
-              monto_abonar.value = "";
-              //
-              Swal.fire({
-                title: "¿Desea imprimir el comprobante de abono?",
-                icon: "question",
-                showCancelButton: true,
-                confirmButtonColor: "#3085d6",
-                cancelButtonColor: "#d33",
-                confirmButtonText: "Sí, imprimir",
-                cancelButtonText: "No, cerrar",
-              }).then((result) => {
-                if (result.isConfirmed) {
-                  const ruta = base_url + "creditos/reporte/" + tempIdCliente;
-                  window.open(ruta, "_blank");
-                }
-              });
-            }
-          } catch (e) {
-            console.error(
-              "Error al leer respuesta del servidor. Respuesta recibida:",
-              this.responseText
-            );
-            alertaPersonalizada(
-              "error",
-              "Error en el servidor: Revisa la conexión de la impresora."
-            );
-          }
-        } else {
-          alertaPersonalizada(
-            "error",
-            "Error de red o servidor no disponible."
-          );
-        }
-      };
+      cliente.focus();
+      return;
+    }
+    if (parseFloat(restante.value) < monto) {
+      alertaPersonalizada("warning", "EL ABONO NO PUEDE SER MAYOR AL RESTANTE");
+      return;
+    }
+    const res = await apiPost(
+      base_url + "creditos/abonarGlobalmente",
+      { idCredito: idCredito.value, monto_abonar: monto_abonar.value },
+      { boton: btnAccion }
+    );
+    if (!res) return;
+    alertaPersonalizada(res.type, res.msg);
+    if (res.type == "success") {
+      const tempIdCliente = idCredito.value;
+      modalAbono.hide();
+      tblCreditos.ajax.reload(null, false);
+      tblAbonos.ajax.reload(null, false);
+      monto_abonar.value = "";
+      const ok = await Swal.fire({
+        title: "¿Desea imprimir el comprobante de abono?",
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+        confirmButtonText: "Sí, imprimir",
+        cancelButtonText: "No, cerrar",
+      });
+      if (ok.isConfirmed) {
+        window.open(base_url + "creditos/reporte/" + tempIdCliente, "_blank");
+      }
     }
   });
 

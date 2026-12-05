@@ -108,6 +108,11 @@
     </div>
 </div>
 <!--end switcher-->
+<!-- Variables globales -->
+<script>
+    const base_url = '<?php echo BASE_URL; ?>';
+    const CSRF_TOKEN = '<?php echo CSRF_TOKEN; ?>';
+</script>
 <!-- Bootstrap JS -->
 <script src="<?php echo BASE_URL; ?>assets/js/bootstrap.bundle.min.js"></script>
 <!--plugins-->
@@ -123,14 +128,12 @@
 <script src="<?php echo BASE_URL; ?>assets/DataTables/datatables.min.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/js/botones-perzonalizados.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/js/sweetalert2.all.min.js"></script>
+<script src="<?php echo BASE_URL; ?>assets/js/api.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/js/ckeditor.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/js/funciones.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/js/jquery-ui.min.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/plugins/fullcalendar/js/main.min.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/js/es.js"></script>
-<script>
-    const base_url = '<?php echo BASE_URL; ?>';
-</script>
 <?php if (!empty($data['busqueda'])) { ?>
     <script>
         const nombreKey = '<?php echo $data['carrito']; ?>';

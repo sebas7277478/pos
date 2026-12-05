@@ -58,25 +58,14 @@ function eliminarMedida(idMedida) {
     eliminarRegistros(url, tblMedidas);
 }
 
-function editarMedida(idMedida) {
+async function editarMedida(idMedida) {
     errorNombre.textContent = '';
     errorNombreCorto.textContent = '';
-    const url = base_url + 'medidas/editar/' + idMedida;
-    //hacer una instancia del objeto XMLHttpRequest 
-    const http = new XMLHttpRequest();
-    //Abrir una Conexion - POST - GET
-    http.open('GET', url, true);
-    //Enviar Datos
-    http.send();
-    //verificar estados
-    http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-            const res = JSON.parse(this.responseText);
-            id.value = res.id;
-            nombre.value = res.medida;
-            nombre_corto.value = res.nombre_corto;
-            btnAccion.textContent = 'Actualizar';
-            firstTab.show()
-        }
-    }
+    const res = await api(base_url + 'medidas/editar/' + idMedida);
+    if (!res) return;
+    id.value = res.id;
+    nombre.value = res.medida;
+    nombre_corto.value = res.nombre_corto;
+    btnAccion.textContent = 'Actualizar';
+    firstTab.show()
 }

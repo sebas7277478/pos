@@ -1,139 +1,61 @@
+// Funciones comunes de los módulos CRUD. La comunicación con el servidor está en api.js.
+
 const firstTabEl = document.querySelector("#nav-tab button:last-child");
-const firstTab = new bootstrap.Tab(firstTabEl);
+const firstTab = firstTabEl ? new bootstrap.Tab(firstTabEl) : null;
 
 const primerTabEl = document.querySelector("#nav-tab button:first-child");
-const primerTab = new bootstrap.Tab(primerTabEl);
+const primerTab = primerTabEl ? new bootstrap.Tab(primerTabEl) : null;
 
-function insertarRegistros(url, idFormulario, tbl, idButton, accion) {
-  const data = new FormData(idFormulario);
-  const http = new XMLHttpRequest();
-  http.open("POST", url, true);
-  http.send(data);
+/**
+ * Envía un formulario de registro/edición.
+ * Devuelve la respuesta del servidor (o null si hubo error) para que el módulo pueda continuar.
+ */
+async function insertarRegistros(url, idFormulario, tbl, idButton, accion) {
+  const res = await apiPost(url, new FormData(idFormulario), { boton: idButton });
+  if (!res) return null;
 
-  http.onreadystatechange = function () {
-    if (this.readyState == 4 && this.status == 200) {
-      const res = JSON.parse(this.responseText);
+  alertaPersonalizada(res.type, res.msg);
 
-      alertaPersonalizada(res.type, res.msg);
-
-      if (res.type == "success") {
-        // 1. Manejo de clave (para usuarios/clientes)
-        if (accion && typeof clave !== "undefined") {
-          clave.removeAttribute("readonly");
-        }
-
-        // 2. Resetear formulario
-        idFormulario.reset();
-
-        // 3. Limpiar ID si existe (evita errores si el campo no está)
-        const idField = document.querySelector("#id");
-        if (idField) idField.value = "";
-
-        // 4. Restaurar texto del botón
-        if (idButton) idButton.textContent = "Registrar";
-
-        // 5. Recargar tabla si se proporcionó una
-        if (tbl != null) {
-          tbl.ajax.reload();
-        }
-
-        // 6. LÓGICA ESPECIAL PARA CAJAS (Actualizar gráfica y lista)
-        // Si la función 'movimientos' existe (estás en cajas.js), la ejecutamos
-        if (typeof movimientos === "function") {
-          movimientos();
-        } else {
-          // Si NO estás en cajas, hacemos el cambio de pestaña normal
-          if (typeof primerTab !== "undefined") {
-            primerTab.show();
-          }
-        }
-      }
+  if (res.type == "success") {
+    // Manejo de clave (para usuarios)
+    if (accion && typeof clave !== "undefined") {
+      clave.removeAttribute("readonly");
     }
-  };
+    idFormulario.reset();
+    const idField = document.querySelector("#id");
+    if (idField) idField.value = "";
+    if (idButton) idButton.textContent = "Registrar";
+    if (tbl != null) {
+      tbl.ajax.reload(null, false);
+    }
+    // En cajas se actualiza la gráfica; en los demás módulos se vuelve a la lista.
+    if (typeof movimientos === "function") {
+      movimientos();
+    } else if (primerTab) {
+      primerTab.show();
+    }
+  }
+  return res;
 }
 
-function eliminarRegistros(url, tbl) {
-  Swal.fire({
-    title: "Esta seguro de eliminar?",
-    text: "El registro no se eliminará de forma permanente, solo cambiará el estado!",
-    icon: "warning",
-    showCancelButton: true,
-    confirmButtonColor: "#3085d6",
-    cancelButtonColor: "#d33",
-    confirmButtonText: "Si, Eliminar!",
-  }).then((result) => {
-    if (result.isConfirmed) {
-      //hacer una instancia del objeto XMLHttpRequest
-      const http = new XMLHttpRequest();
-      //Abrir una Conexion - POST - GET
-      http.open("GET", url, true);
-      //Enviar Datos
-      http.send();
-      //verificar estados
-      http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-          const res = JSON.parse(this.responseText);
-          Swal.fire({
-            toast: true,
-            position: "top-right",
-            icon: res.type,
-            title: res.msg,
-            showConfirmButton: false,
-            timer: 2000,
-          });
-          if (res.type == "success") {
-            tbl.ajax.reload();
-          }
-        }
-      };
-    }
-  });
+async function eliminarRegistros(url, tbl) {
+  const ok = await confirmar(
+    "¿Está seguro de eliminar?",
+    "El registro no se eliminará de forma permanente, solo cambiará el estado.",
+    "Sí, eliminar"
+  );
+  if (!ok) return;
+  const res = await apiPost(url);
+  if (!res) return;
+  alertaPersonalizada(res.type, res.msg);
+  if (res.type == "success") tbl.ajax.reload(null, false);
 }
 
-function restaurarRegistros(url, tbl) {
-  Swal.fire({
-    title: "Esta seguro de restaurar?",
-    icon: "warning",
-    showCancelButton: true,
-    confirmButtonColor: "#3085d6",
-    cancelButtonColor: "#d33",
-    confirmButtonText: "Si, Restaurar!",
-  }).then((result) => {
-    if (result.isConfirmed) {
-      //hacer una instancia del objeto XMLHttpRequest
-      const http = new XMLHttpRequest();
-      //Abrir una Conexion - POST - GET
-      http.open("GET", url, true);
-      //Enviar Datos
-      http.send();
-      //verificar estados
-      http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-          const res = JSON.parse(this.responseText);
-          Swal.fire({
-            toast: true,
-            position: "top-right",
-            icon: res.type,
-            title: res.msg,
-            showConfirmButton: false,
-            timer: 2000,
-          });
-          if (res.type == "success") {
-            tbl.ajax.reload();
-          }
-        }
-      };
-    }
-  });
-}
-
-function alertaPersonalizada(type, msg) {
-  Swal.fire({
-    toast: true,
-    position: "top-right",
-    icon: type,
-    title: msg,
-    showConfirmButton: false,
-    timer: 2000,
-  });
+async function restaurarRegistros(url, tbl) {
+  const ok = await confirmar("¿Está seguro de restaurar?", "", "Sí, restaurar");
+  if (!ok) return;
+  const res = await apiPost(url);
+  if (!res) return;
+  alertaPersonalizada(res.type, res.msg);
+  if (res.type == "success") tbl.ajax.reload(null, false);
 }
