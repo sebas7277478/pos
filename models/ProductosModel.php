@@ -95,8 +95,8 @@ class ProductosModel extends Query
 
     public function buscarPorCodigo($valor)
     {
-        $sql = "SELECT id, descripcion, cantidad, precio_compra, precio_venta FROM productos WHERE codigo = '$valor' AND estado = 1";
-        return $this->select($sql);
+        $sql = "SELECT id, descripcion, cantidad, precio_compra, precio_venta FROM productos WHERE codigo = ? AND estado = 1";
+        return $this->select($sql, [$valor]);
     }
 
     public function buscarPorNombre($valor)
