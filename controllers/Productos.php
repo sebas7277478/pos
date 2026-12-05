@@ -257,7 +257,7 @@ class Productos extends Controller
         $totalVenta = 0;
         if (!empty($datos)) {
             foreach ($datos as $producto) {
-                if (!is_array($producto) || empty($producto['id'])) {
+                if (!is_array($producto) || empty($producto['id']) || !is_scalar($producto['id'])) {
                     continue;
                 }
                 $result = $this->model->editar($producto['id']);
@@ -268,8 +268,11 @@ class Productos extends Controller
                 $data['nombre'] = $result['descripcion'];
                 $data['stock'] = $result['cantidad'];
                 $data['costo'] = $result['precio_compra'];
-                $data['precio_compra'] = number_format((empty($producto['precio'])) ? 0 : $producto['precio'], 2, '.', '');
-                $data['precio_venta'] = number_format((empty($producto['precio'])) ? 0 : $producto['precio'], 2, '.', '');
+                $data['precio_actual'] = $result['precio_venta'];
+                // Un precio no numérico guardado en el navegador no debe romper la respuesta.
+                $precio = (isset($producto['precio']) && is_numeric($producto['precio'])) ? (float) $producto['precio'] : 0;
+                $data['precio_compra'] = number_format($precio, 2, '.', '');
+                $data['precio_venta'] = number_format($precio, 2, '.', '');
                 $data['cantidad'] = (int) ($producto['cantidad'] ?? 0);
                 $subTotalCompra = $data['precio_compra'] * $data['cantidad'];
                 $subTotalVenta = $data['precio_venta'] * $data['cantidad'];

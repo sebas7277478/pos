@@ -40,19 +40,50 @@ function totalCarrito() {
 // ---------------------------------------------------------------------------
 // Persistencia
 // ---------------------------------------------------------------------------
+/**
+ * Lee el carrito guardado y descarta lo que no sirva (JSON dañado, elementos vacíos,
+ * filas sin id, cantidades o precios no numéricos). Un dato malo guardado en el
+ * navegador ya no puede bloquear la pantalla de venta.
+ */
 function cargarCarrito() {
+    let guardado = [];
     try {
-        const guardado = JSON.parse(localStorage.getItem(nombreKey) || '[]');
-        listaCarrito = Array.isArray(guardado) ? guardado : [];
+        guardado = JSON.parse(localStorage.getItem(nombreKey) || '[]');
     } catch (e) {
-        listaCarrito = [];
+        guardado = [];
     }
+    if (!Array.isArray(guardado)) guardado = [];
+    const vistos = {};
+    listaCarrito = [];
+    guardado.forEach((p) => {
+        if (!p || typeof p !== 'object' || p.id === undefined || p.id === null || p.id === '') return;
+        const clave = String(p.id);
+        const cantidad = parseInt(p.cantidad);
+        const precio = aNumero(p.precio);
+        const item = Object.assign({}, p, {
+            cantidad: Number.isInteger(cantidad) && cantidad > 0 ? cantidad : 1,
+            // Precio inválido: se marca y se toma el del producto al sincronizar.
+            precio: !isNaN(precio) && precio > 0 ? precio : undefined,
+        });
+        if (vistos[clave]) {
+            vistos[clave].cantidad += item.cantidad; // el mismo producto dos veces: se suma
+        } else {
+            vistos[clave] = item;
+            listaCarrito.push(item);
+        }
+    });
+    guardarCarrito();
 }
 function guardarCarrito() {
-    if (listaCarrito.length) {
-        localStorage.setItem(nombreKey, JSON.stringify(listaCarrito));
-    } else {
-        localStorage.removeItem(nombreKey);
+    try {
+        if (listaCarrito.length) {
+            localStorage.setItem(nombreKey, JSON.stringify(listaCarrito));
+        } else {
+            localStorage.removeItem(nombreKey);
+        }
+    } catch (e) {
+        // Almacenamiento lleno o bloqueado (modo privado): el carrito sigue funcionando en memoria.
+        console.warn('No se pudo guardar el carrito en el navegador', e);
     }
 }
 function vaciarCarrito() {
@@ -73,20 +104,30 @@ async function sincronizarCarrito() {
     const res = await apiPost(base_url + 'productos/mostrarDatos', listaCarrito, { silencioso: true });
     if (!res || !Array.isArray(res.productos)) return;
     const avisos = [];
+    // Productos que ya no existen en la base: se quitan del carrito.
+    const existentes = res.productos.map((p) => String(p.id));
+    const quitados = listaCarrito.length - listaCarrito.filter((p) => existentes.includes(String(p.id))).length;
+    listaCarrito = listaCarrito.filter((p) => existentes.includes(String(p.id)));
     res.productos.forEach((p) => {
         const item = buscarEnCarrito(p.id);
         if (!item) return;
         item.nombre = p.nombre;
         if (p.stock !== undefined) item.stock = parseInt(p.stock);
         if (p.costo !== undefined) item.costo = p.costo;
+        if (item.precio === undefined) {
+            item.precio = aNumero(carritoUsaPrecioCompra ? p.costo : p.precio_actual) || 0;
+        }
         if (carritoControlaStock && item.stock !== undefined && parseInt(item.cantidad) > item.stock) {
             avisos.push(p.nombre + ' (stock: ' + item.stock + ')');
         }
     });
     guardarCarrito();
     mostrarProducto();
-    if (avisos.length) {
-        alertaPersonalizada('warning', 'STOCK INSUFICIENTE: ' + avisos.join(', '));
+    const mensajes = [];
+    if (quitados) mensajes.push('SE QUITARON ' + quitados + ' PRODUCTO(S) QUE YA NO EXISTEN');
+    if (avisos.length) mensajes.push('STOCK INSUFICIENTE: ' + avisos.join(', '));
+    if (mensajes.length) {
+        alertaPersonalizada('warning', mensajes.join('. '));
     }
 }
 
