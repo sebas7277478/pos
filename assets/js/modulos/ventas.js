@@ -65,6 +65,7 @@ document.addEventListener("DOMContentLoaded", function () {
   tblHistorial = $("#tblHistorial").DataTable({
     processing: true,
     serverSide: true,
+    searchDelay: 400,
     pageLength: 10,
     deferRender: true,
     ajax: {
@@ -78,8 +79,8 @@ document.addEventListener("DOMContentLoaded", function () {
       { data: "nombre" },
       { data: "serie" },
       { data: "metodo" },
-      { data: "ganancia" },
-      { data: "acciones" },
+      { data: "ganancia", orderable: false },
+      { data: "acciones", orderable: false, searchable: false },
     ],
     language: { url: base_url + "assets/js/espanol.json" },
     dom,

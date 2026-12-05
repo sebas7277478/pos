@@ -25,9 +25,13 @@ const errorCategoria = document.querySelector('#errorCategoria');
 document.addEventListener('DOMContentLoaded', function () {
     //cargar datos con el plugin datatables
     tblProductos = $('#tblProductos').DataTable({
+        // Paginado y búsqueda en el servidor (para catálogos grandes).
+        processing: true,
+        serverSide: true,
+        searchDelay: 400,
         ajax: {
             url: base_url + 'productos/listar',
-            dataSrc: ''
+            type: 'POST'
         },
         columns: [
             { data: 'codigo' },
@@ -38,8 +42,8 @@ document.addEventListener('DOMContentLoaded', function () {
             { data: 'medida' },
             { data: 'categoria' },
             { data: 'vencimiento' }, 
-            { data: 'imagen' },
-            { data: 'acciones' }
+            { data: 'imagen', orderable: false, searchable: false },
+            { data: 'acciones', orderable: false, searchable: false }
         ],
         language: {
             url: base_url + 'assets/js/espanol.json'

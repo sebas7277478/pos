@@ -110,7 +110,13 @@ document.addEventListener("DOMContentLoaded", function () {
         url: base_url + "cajas/listarGastos",
         dataSrc: "",
       },
-      columns: [{ data: "fecha" }, { data: "monto" }, { data: "descripcion" }, { data: "foto" }],
+      columns: [
+        { data: "fecha" },
+        { data: "monto" },
+        // La descripción viene del editor de texto: se muestra solo el texto.
+        { data: "descripcion", render: (d, tipo) => (tipo === "display" ? escaparHtml(textoPlano(d)) : d) },
+        { data: "foto" },
+      ],
       language: {
         url: base_url + "assets/js/espanol.json",
       },

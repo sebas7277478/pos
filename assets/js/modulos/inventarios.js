@@ -193,9 +193,13 @@ document.addEventListener('DOMContentLoaded', function () {
 function cargarInventario(ruta) {
     //cargar datos con el plugin datatables
     tblInventario = $('#tblInventario').DataTable({
+        // Paginado y búsqueda en el servidor (hay más de 100 mil movimientos).
+        processing: true,
+        serverSide: true,
+        searchDelay: 400,
         ajax: {
             url: ruta,
-            dataSrc: ''
+            type: 'POST'
         },
         columns: [
             { data: 'descripcion' },

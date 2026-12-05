@@ -51,6 +51,70 @@ class Query extends Conexion
         return $result->rowCount();
     }
 
+    // ---------------- tablas paginadas en el servidor ----------------
+    /**
+     * Respuesta para DataTables con serverSide: true. La búsqueda, el orden y la página
+     * se resuelven en SQL, así el navegador solo recibe las filas que se ven.
+     *
+     * @param string $select    columnas del SELECT (sin la palabra SELECT)
+     * @param string $from      "FROM ... WHERE ..." (debe incluir WHERE; use WHERE 1=1 si no hay filtro)
+     * @param array  $params    parámetros de los ? de $from
+     * @param array  $columnas  nombre de la columna en DataTables => expresión SQL (se usan para ordenar y buscar)
+     * @param string $ordenDefecto  ORDER BY por defecto (sin la palabra ORDER BY)
+     * @param array  $peticion  normalmente $_POST
+     * @param array  $noBuscables nombres de $columnas que solo sirven para ordenar
+     */
+    public function paginarDataTables($select, $from, array $params, array $columnas, $ordenDefecto, array $peticion, array $noBuscables = array())
+    {
+        $draw = intval($peticion['draw'] ?? 0);
+        $start = max(0, intval($peticion['start'] ?? 0));
+        $length = intval($peticion['length'] ?? 10);
+        if ($length < 1 || $length > 500) {
+            $length = 500; // "Todos" (-1) o valores fuera de rango: tope de seguridad
+        }
+
+        $total = (int) $this->select("SELECT COUNT(*) AS total $from", $params)['total'];
+
+        $filtro = '';
+        $paramsFiltro = $params;
+        $busqueda = trim((string) ($peticion['search']['value'] ?? ''));
+        if ($busqueda !== '') {
+            $condiciones = array();
+            foreach ($columnas as $nombre => $expresion) {
+                if (in_array($nombre, $noBuscables, true)) {
+                    continue;
+                }
+                $condiciones[] = "$expresion LIKE ?";
+                $paramsFiltro[] = '%' . $busqueda . '%';
+            }
+            if ($condiciones) {
+                $filtro = ' AND (' . implode(' OR ', $condiciones) . ')';
+            }
+        }
+        $filtrados = ($filtro === '')
+            ? $total
+            : (int) $this->select("SELECT COUNT(*) AS total $from $filtro", $paramsFiltro)['total'];
+
+        // Orden: solo se aceptan columnas conocidas (nunca texto del usuario dentro del SQL).
+        $orden = $ordenDefecto;
+        if (isset($peticion['order'][0]['column'])) {
+            $indice = intval($peticion['order'][0]['column']);
+            $nombre = $peticion['columns'][$indice]['data'] ?? '';
+            if (is_string($nombre) && isset($columnas[$nombre])) {
+                $direccion = (strtolower($peticion['order'][0]['dir'] ?? '') === 'asc') ? 'ASC' : 'DESC';
+                $orden = $columnas[$nombre] . ' ' . $direccion;
+            }
+        }
+
+        $filas = $this->selectAll("SELECT $select $from $filtro ORDER BY $orden LIMIT $length OFFSET $start", $paramsFiltro);
+        return array(
+            'draw' => $draw,
+            'recordsTotal' => $total,
+            'recordsFiltered' => $filtrados,
+            'data' => $filas,
+        );
+    }
+
     // ---------------- transacciones ----------------
     public function beginTransaction()
     {

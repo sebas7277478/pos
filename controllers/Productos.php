@@ -36,16 +36,36 @@ class Productos extends Controller
             header('Location: ' . BASE_URL . 'admin/permisos');
             exit;
         }
-        $data = $this->model->getProductos(1);
-        for ($i = 0; $i < count($data); $i++) {
-            $foto = ($data[$i]['foto'] == null) ? 'assets/images/productos/default.png' : $data[$i]['foto'];
-            $data[$i]['imagen'] = '<img class="img-thumbnail" src="' . BASE_URL . $foto . '" width="50">';
-            $data[$i]['acciones'] = '<div>
-            <button class="btn btn-danger" type="button" onclick="eliminarProducto(' . $data[$i]['id'] . ')"><i class="fas fa-trash"></i></button>
-            <button class="btn btn-info" type="button" onclick="editarProducto(' . $data[$i]['id'] . ')"><i class="fas fa-edit"></i></button>
+        header('Content-Type: application/json; charset=utf-8');
+        // Paginado en el servidor: con miles de productos la página ya no se traba.
+        $respuesta = $this->model->paginarDataTables(
+            "p.id, p.codigo, p.descripcion, p.precio_compra, p.precio_venta, p.cantidad, p.vencimiento, p.foto, m.medida, c.categoria",
+            "FROM productos p INNER JOIN medidas m ON p.id_medida = m.id INNER JOIN categorias c ON p.id_categoria = c.id WHERE p.estado = 1",
+            array(),
+            array(
+                'codigo' => 'p.codigo',
+                'descripcion' => 'p.descripcion',
+                'precio_compra' => 'p.precio_compra',
+                'precio_venta' => 'p.precio_venta',
+                'cantidad' => 'p.cantidad',
+                'medida' => 'm.medida',
+                'categoria' => 'c.categoria',
+                'vencimiento' => 'p.vencimiento',
+            ),
+            'p.codigo ASC',
+            $_POST
+        );
+        foreach ($respuesta['data'] as &$fila) {
+            $foto = empty($fila['foto']) ? 'assets/images/productos/default.png' : $fila['foto'];
+            $fila['imagen'] = '<img class="img-thumbnail" src="' . htmlspecialchars(BASE_URL . $foto, ENT_QUOTES, 'UTF-8') . '" width="50" loading="lazy" alt="">';
+            $id = (int) $fila['id'];
+            $fila['acciones'] = '<div>
+            <button class="btn btn-danger" type="button" title="Eliminar" onclick="eliminarProducto(' . $id . ')"><i class="fas fa-trash"></i></button>
+            <button class="btn btn-info" type="button" title="Editar" onclick="editarProducto(' . $id . ')"><i class="fas fa-edit"></i></button>
             </div>';
         }
-        echo json_encode($data, JSON_UNESCAPED_UNICODE);
+        unset($fila);
+        echo json_encode($respuesta, JSON_UNESCAPED_UNICODE);
         die();
     }
     public function registrar()
