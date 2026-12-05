@@ -20,26 +20,15 @@ document.addEventListener('DOMContentLoaded', function () {
         } else if (direccion.value == '') {
             alertaPersonalizada('warning', 'LA DIRECCION ES REQUERIDO');
         } else {
-            const url = base_url + 'usuarios/modificarDatos';
-            //hacer una instancia del objeto XMLHttpRequest 
-            const http = new XMLHttpRequest();
-            //Abrir una Conexion - POST - GET
-            http.open('POST', url, true);
-            //Enviar Datos
-            http.send(new FormData(this));
-            //verificar estados
-            http.onreadystatechange = function () {
-                if (this.readyState == 4 && this.status == 200) {
-                    const res = JSON.parse(this.responseText);
-                    alertaPersonalizada(res.type, res.msg);
-                    if (res.clave) {
-                        setTimeout(() => {
-                            window.location = base_url + 'usuarios/salir';
-                        }, 2000);   
-                    }
-                    
+            apiPost(base_url + 'usuarios/modificarDatos', new FormData(this), { boton: btnAccion }).then((res) => {
+                if (!res) return;
+                alertaPersonalizada(res.type, res.msg);
+                if (res.clave) {
+                    setTimeout(() => {
+                        window.location = base_url + 'usuarios/salir';
+                    }, 2000);
                 }
-            }
+            });
         }
     })
 })

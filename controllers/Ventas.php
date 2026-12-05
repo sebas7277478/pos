@@ -84,6 +84,9 @@ class Ventas extends Controller
         // La venta YA esta guardada. Si la impresora falla, solo se avisa:
         // el cajero debe recibir "success" para que se limpie el carrito.
         $respuesta = ['msg' => 'VENTA GENERADA', 'type' => 'success', 'idVenta' => $idVenta];
+        // Serie de la próxima venta, para actualizar la pantalla sin recargarla.
+        $resultSerie = $this->model->getSerie();
+        $respuesta['siguienteSerie'] = $this->generate_numbers(((int) $resultSerie['total']) + 1, 1, 8)[0];
         if (!empty($datos['impresion'])) {
             $nivel = ob_get_level();
             ob_start();

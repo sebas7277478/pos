@@ -41,66 +41,36 @@ document.addEventListener('DOMContentLoaded', function () {
       }
 
     },
-    eventClick: function (info) {
-      const url = base_url + 'apartados/verDatos/' + info.event.id;
-      //hacer una instancia del objeto XMLHttpRequest 
-      const http = new XMLHttpRequest();
-      //Abrir una Conexion - POST - GET
-      http.open('GET', url, true);
-      //Enviar Datos
-      http.send();
-      //verificar estados
-      http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-          const res = JSON.parse(this.responseText);
-          const totalPendiente = parseFloat(res.total) - parseFloat(res.abono);
-          idApartado.value = res.id;
-          clienteApartado.value = res.nombre;
-          monto_abonado.value = res.abono;
-          monto_total.value = res.total;
-          monto_pendiente.value = totalPendiente.toFixed(2);
-          modalEntrega.show();
-        }
-      }
-
+    eventClick: async function (info) {
+      const res = await api(base_url + 'apartados/verDatos/' + info.event.id);
+      if (!res) return;
+      const totalPendiente = parseFloat(res.total) - parseFloat(res.abono);
+      idApartado.value = res.id;
+      clienteApartado.value = res.nombre;
+      monto_abonado.value = res.abono;
+      monto_total.value = res.total;
+      monto_pendiente.value = totalPendiente.toFixed(2);
+      modalEntrega.show();
     }
   });
   calendar.render();
 
-  btnProcesar.addEventListener('click', function () {
-    Swal.fire({
-      title: 'Esta seguro de procesar?',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#3085d6',
-      cancelButtonColor: '#d33',
-      confirmButtonText: 'Si, Procesar!'
-    }).then((result) => {
-      if (result.isConfirmed) {
-        const url = base_url + 'apartados/procesarEntrega/' + idApartado.value;
-        //hacer una instancia del objeto XMLHttpRequest 
-        const http = new XMLHttpRequest();
-        //Abrir una Conexion - POST - GET
-        http.open('GET', url, true);
-        //Enviar Datos
-        http.send();
-        //verificar estados
-        http.onreadystatechange = function () {
-          if (this.readyState == 4 && this.status == 200) {
-            const res = JSON.parse(this.responseText);
-            alertaPersonalizada(res.type, res.msg);
-            generarPdf(idApartado.value);
-            idApartado.value = '';
-            modalEntrega.hide();
-          }
-        }
-      }
-    })
-
+  btnProcesar.addEventListener('click', async function () {
+    const ok = await confirmar('¿Está seguro de procesar la entrega?', 'Se cobrará el saldo pendiente en su caja.', 'Sí, procesar');
+    if (!ok) return;
+    const id = idApartado.value;
+    const res = await apiPost(base_url + 'apartados/procesarEntrega/' + id, null, { boton: btnProcesar });
+    if (!res) return;
+    alertaPersonalizada(res.type, res.msg);
+    if (res.type == 'success') {
+      idApartado.value = '';
+      modalEntrega.hide();
+      calendar.refetchEvents();
+      if (tblHistorial) tblHistorial.ajax.reload(null, false);
+      await verReporte(id);
+    }
   })
 
-  //cargar productos de localStorage
-  mostrarProducto();
 
   //autocomplete clientes
   $("#buscarCliente").autocomplete({
@@ -124,15 +94,14 @@ document.addEventListener('DOMContentLoaded', function () {
     minLength: 2,
     select: function (event, ui) {
       telefonoCliente.value = ui.item.telefono;
-      direccionCliente.innerHTML = ui.item.direccion;
+      direccionCliente.textContent = textoPlano(ui.item.direccion);
       idCliente.value = ui.item.id;
     }
   });
 
   //completar apartado
-  btnAccion.addEventListener('click', function () {
-    let filas = document.querySelectorAll('#tblNuevoApartado tr').length;
-    if (filas < 2) {
+  btnAccion.addEventListener('click', async function () {
+    if (!listaCarrito.length) {
       alertaPersonalizada('warning', 'CARRITO VACIO');
       return;
     } else if (idCliente.value == ''
@@ -145,35 +114,38 @@ document.addEventListener('DOMContentLoaded', function () {
     } else if (fecha_retiro.value == '') {
       alertaPersonalizada('warning', 'FECHA RETIRO ES REQUERIDO');
       return;
-    } else if (abono.value == '') {
-      alertaPersonalizada('warning', 'ABONO ES REQUERIDO');
+    } else if (abono.value == '' || isNaN(aNumero(abono.value)) || aNumero(abono.value) < 0) {
+      alertaPersonalizada('warning', 'INGRESE UN ABONO VÁLIDO');
+      return;
+    } else if (aNumero(abono.value) > totalCarrito()) {
+      alertaPersonalizada('warning', 'EL ABONO NO PUEDE SER MAYOR AL TOTAL');
+      return;
+    } else if (fecha_retiro.value < fecha_apartado.value) {
+      alertaPersonalizada('warning', 'LA FECHA DE RETIRO DEBE SER POSTERIOR AL APARTADO');
       return;
     } else {
-      const url = base_url + 'apartados/registrarApartado';
-      //hacer una instancia del objeto XMLHttpRequest 
-      const http = new XMLHttpRequest();
-      //Abrir una Conexion - POST - GET
-      http.open('POST', url, true);
-      //Enviar Datos
-      http.send(JSON.stringify({
-        productos: listaCarrito,
+      const res = await apiPost(base_url + 'apartados/registrarApartado', {
+        productos: listaCarrito.map((p) => ({ id: p.id, cantidad: p.cantidad, precio: p.precio })),
         idCliente: idCliente.value,
         fecha_apartado: fecha_apartado.value,
         fecha_retiro: fecha_retiro.value,
         abono: abono.value,
         color: color.value
-      }));
-      //verificar estados
-      http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-          const res = JSON.parse(this.responseText);
-          console.log(this.responseText);
-          alertaPersonalizada(res.type, res.msg);
-          if (res.type == 'success') {
-            localStorage.removeItem(nombreKey);
-            generarPdf(res.idApartado);
-          }
-        }
+      }, { boton: btnAccion });
+      if (!res) return;
+      alertaPersonalizada(res.type, res.msg);
+      if (res.type == 'success') {
+        vaciarCarrito();
+        modalApartado.hide();
+        document.querySelector('#buscarCliente').value = '';
+        idCliente.value = '';
+        telefonoCliente.value = '';
+        direccionCliente.innerHTML = '';
+        abono.value = '';
+        fecha_retiro.value = '';
+        calendar.refetchEvents();
+        if (tblHistorial) tblHistorial.ajax.reload(null, false);
+        await verReporte(res.idApartado);
       }
     }
 
@@ -205,89 +177,23 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 });
 
-//cargar productos
+//cargar productos (lo llama busqueda.js cada vez que cambia el carrito)
 function mostrarProducto() {
-  if (localStorage.getItem(nombreKey) != null) {
-    const url = base_url + 'productos/mostrarDatos';
-    //hacer una instancia del objeto XMLHttpRequest 
-    const http = new XMLHttpRequest();
-    //Abrir una Conexion - POST - GET
-    http.open('POST', url, true);
-    //Enviar Datos
-    http.send(JSON.stringify(listaCarrito));
-    //verificar estados
-    http.onreadystatechange = function () {
-      if (this.readyState == 4 && this.status == 200) {
-        const res = JSON.parse(this.responseText);
-        let html = '';
-        if (res.productos.length > 0) {
-          res.productos.forEach(producto => {
-            html += `<tr>
-                          <td>${producto.nombre}</td>
-                          <td>${producto.precio_venta}</td>
-                          <td width="100">
-                          <input type="number" class="form-control inputCantidad" data-id="${producto.id}" value="${producto.cantidad}">
-                          </td>
-                          <td>${producto.subTotalVenta}</td>
-                          <td><button class="btn btn-danger btnEliminar" data-id="${producto.id}" type="button"><i class="fas fa-trash"></i></button></td>
-                      </tr>`;
-          });
-          tblNuevaApartado.innerHTML = html;
-          totalPagar.value = res.totalVenta;
-          btnEliminarProducto();
-          agregarCantidad();
-        } else {
-          tblNuevaApartado.innerHTML = `<tr>
-            <td colspan="5" class="text-center">CARRITO VACIO</td>
-          </tr>`;
-        }
-      }
-    }
-  } else {
-    tblNuevaApartado.innerHTML = `<tr>
-      <td colspan="5" class="text-center">CARRITO VACIO</td>
-    </tr>`;
-  }
+  renderCarrito(tblNuevaApartado);
 }
 
-function generarPdf(idApartado) {
-  setTimeout(() => {
-    Swal.fire({
-      title: 'Desea Generar Reporte?',
-      showDenyButton: true,
-      showCancelButton: true,
-      confirmButtonText: 'Ticked',
-      denyButtonText: `Factura`,
-    }).then((result) => {
-      /* Read more about isConfirmed, isDenied below */
-      if (result.isConfirmed) {
-        const ruta = base_url + 'apartados/reporte/ticked/' + idApartado;
-        window.open(ruta, '_blank');
-      } else if (result.isDenied) {
-        const ruta = base_url + 'apartados/reporte/factura/' + idApartado;
-        window.open(ruta, '_blank');
-      }
-      window.location.reload();
-    })
-
-  }, 2000);
-}
-
-function verReporte(idApartado) {
-  Swal.fire({
-    title: 'Desea Generar Reporte?',
+async function verReporte(idApartado) {
+  const result = await Swal.fire({
+    title: '¿Desea generar reporte?',
     showDenyButton: true,
     showCancelButton: true,
-    confirmButtonText: 'Ticked',
-    denyButtonText: `Factura`,
-  }).then((result) => {
-    /* Read more about isConfirmed, isDenied below */
-    if (result.isConfirmed) {
-      const ruta = base_url + 'apartados/reporte/ticked/' + idApartado;
-      window.open(ruta, '_blank');
-    } else if (result.isDenied) {
-      const ruta = base_url + 'apartados/reporte/factura/' + idApartado;
-      window.open(ruta, '_blank');
-    }
-  })
+    confirmButtonText: 'Ticket',
+    denyButtonText: 'Factura',
+    cancelButtonText: 'Cerrar',
+  });
+  if (result.isConfirmed) {
+    window.open(base_url + 'apartados/reporte/ticked/' + idApartado, '_blank');
+  } else if (result.isDenied) {
+    window.open(base_url + 'apartados/reporte/factura/' + idApartado, '_blank');
+  }
 }

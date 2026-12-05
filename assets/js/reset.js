@@ -12,28 +12,10 @@ document.addEventListener('DOMContentLoaded', function(){
                 timer: 2000
             })
         }else{
-            const url = base_url + 'principal/enviarCorreo/' + correo.value;
-            //hacer una instancia del objeto XMLHttpRequest 
-            const http = new XMLHttpRequest();
-            //Abrir una Conexion - POST - GET
-            http.open('GET', url, true);
-            //Enviar Datos
-            http.send();
-            //verificar estados
-            http.onreadystatechange = function () {
-                if (this.readyState == 4 && this.status == 200) {
-                    console.log(this.responseText);
-                    const res = JSON.parse(this.responseText);
-                    Swal.fire({
-                        toast: true,
-                        position: 'top-right',
-                        icon: res.type,
-                        title: res.msg,
-                        showConfirmButton: false,
-                        timer: 4000
-                    })
-                }
-            }
+            apiPost(base_url + 'principal/enviarCorreo/' + encodeURIComponent(correo.value.trim()), null, { boton: btnAccion })
+                .then((res) => {
+                    if (res) alertaPersonalizada(res.type, res.msg);
+                });
         }
     })
 })

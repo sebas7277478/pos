@@ -48,7 +48,7 @@ document.addEventListener('DOMContentLoaded', function () {
         select: function (event, ui) {
             idProveedor.value = ui.item.id;
             telefonoProveedor.value = ui.item.telefono;
-            direccionProveedor.innerHTML = ui.item.direccion;            
+            direccionProveedor.textContent = textoPlano(ui.item.direccion);
             serie.focus();
         }
     });
@@ -75,7 +75,7 @@ document.addEventListener('DOMContentLoaded', function () {
         minLength: 2,
         select: function (event, ui) {
             telefono.value = ui.item.telefono;
-            direccion.innerHTML = ui.item.direccion;
+            direccion.textContent = textoPlano(ui.item.direccion);
             idCreditoCompra.value = ui.item.id;
             idProveedorPagos.value = ui.item.id;
             abonado.value = ui.item.abonado;
@@ -86,13 +86,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    //cargar datos
-    mostrarProducto();
-
     //completar compra
-    btnAccion.addEventListener('click', function () {
-        let filas = document.querySelectorAll('#tblNuevaCompra tr').length;
-        if (filas < 2) {
+    btnAccion.addEventListener('click', async function () {
+        if (!listaCarrito.length) {
             alertaPersonalizada('warning', 'CARRITO VACIO');
             return;
         } else if (idProveedor.value == ''
@@ -106,52 +102,22 @@ document.addEventListener('DOMContentLoaded', function () {
             alertaPersonalizada('warning', 'EL METODO ES REQUERIDO');
             return;
         }
-         else {
-            const url = base_url + 'compras/registrarCompra';
-            //hacer una instancia del objeto XMLHttpRequest 
-            const http = new XMLHttpRequest();
-            //Abrir una Conexion - POST - GET
-            http.open('POST', url, true);
-            //Enviar Datos
-            http.send(JSON.stringify({
-                productos: listaCarrito,
-                idProveedor: idProveedor.value,
-                metodo: metodo.value,
-                serie: serie.value,                
-            }));
-            //verificar estados
-            http.onreadystatechange = function () {
-                if (this.readyState == 4 && this.status == 200) {
-                    const res = JSON.parse(this.responseText);
-                    console.log(this.responseText);
-                    alertaPersonalizada(res.type, res.msg);
-                    if (res.type == 'success') {
-                        localStorage.removeItem(nombreKey);
-                        setTimeout(() => {
-                            Swal.fire({
-                                title: 'Desea Generar Reporte?',
-                                showDenyButton: true,
-                                showCancelButton: true,
-                                confirmButtonText: 'Ticked',
-                                denyButtonText: `Factura`,
-                            }).then((result) => {
-                                /* Read more about isConfirmed, isDenied below */
-                                if (result.isConfirmed) {
-                                    const ruta = base_url + 'compras/reporte/ticked/' + res.idCompra;
-                                    //window.open(ruta, '_blank');
-                                } else if (result.isDenied) {
-                                    const ruta = base_url + 'compras/reporte/factura/' + res.idCompra;
-                                    window.open(ruta, '_blank');
-                                }
-                                window.location.reload();
-                            })
-
-                        }, 2000);
-                    }
-                }
-            }
+        const res = await apiPost(base_url + 'compras/registrarCompra', {
+            productos: listaCarrito.map((p) => ({ id: p.id, cantidad: p.cantidad, precio: p.precio })),
+            idProveedor: idProveedor.value,
+            metodo: metodo.value,
+            serie: serie.value,
+        }, { boton: btnAccion });
+        if (!res) return;
+        alertaPersonalizada(res.type, res.msg);
+        if (res.type == 'success') {
+            vaciarCarrito();
+            limpiarProveedor();
+            serie.value = '';
+            if (tblHistorial) tblHistorial.ajax.reload(null, false);
+            await verReporte(res.idCompra);
+            inputBuscarCodigo.focus();
         }
-
     })
 
     //mostrar historial
@@ -188,7 +154,6 @@ document.addEventListener('DOMContentLoaded', function () {
         direccion.innerHTML = '';
         abonado.value = '';
         restante.value = '';
-        monto_total.value = '';
         fecha.value = '';
         monto.value = '';
         monto_abonar.value = '';
@@ -196,132 +161,65 @@ document.addEventListener('DOMContentLoaded', function () {
     })
 
     
-    btnAccionAbonar.addEventListener('click', function () {
+    btnAccionAbonar.addEventListener('click', async function () {
 
         if(idCreditoCompra.value == '' && telefono.value == ''){
             alertaPersonalizada('warning', 'BUSCA Y SELECCIONA UN PROVEEDOR');
-        }else if(monto_abonar.value == ''){
-            alertaPersonalizada('warning', 'INGRESE EL MONTO');         
-        } else if(parseFloat(restante.value) < parseFloat(monto_abonar.value)) {
+        }else if(monto_abonar.value == '' || isNaN(aNumero(monto_abonar.value)) || aNumero(monto_abonar.value) <= 0){
+            alertaPersonalizada('warning', 'INGRESE UN MONTO VÁLIDO');
+        } else if(parseFloat(restante.value) < aNumero(monto_abonar.value)) {
             alertaPersonalizada('warning', 'INGRESE MENOR A RESTANTE');
         } else {
-            const url = base_url + 'compras/registrarAbonoCompras';
-            //hacer una instancia del objeto XMLHttpRequest 
-            const http = new XMLHttpRequest();
-            //Abrir una Conexion - POST - GET
-            http.open('POST', url, true);
-            //Enviar Datos
-            http.send(JSON.stringify({
-                fecha : new Date(),
-                idCreditoCompra : idCreditoCompra.value,
-                monto_abonar : monto_abonar.value,
-            }));
-            //verificar estados
-            http.onreadystatechange = function () {
-                if (this.readyState == 4 && this.status == 200) {
-                    const res = JSON.parse(this.responseText);
-                    alertaPersonalizada(res.type, res.msg);
-                    if(res.type == 'success'){
-                        modalPagos.hide();
-                        tblHistorial.ajax.reload();
-                    }
-                }
+            const res = await apiPost(base_url + 'compras/registrarAbonoCompras', {
+                idCreditoCompra: idCreditoCompra.value,
+                monto_abonar: monto_abonar.value,
+            }, { boton: btnAccionAbonar });
+            if (!res) return;
+            alertaPersonalizada(res.type, res.msg);
+            if (res.type == 'success') {
+                modalPagos.hide();
+                tblHistorial.ajax.reload(null, false);
             }
         }
     })
 
 })
 
-//cargar productos
+//cargar productos (lo llama busqueda.js cada vez que cambia el carrito)
 function mostrarProducto() {
-    if (localStorage.getItem(nombreKey) != null) {
-        const url = base_url + 'productos/mostrarDatos';
-        //hacer una instancia del objeto XMLHttpRequest 
-        const http = new XMLHttpRequest();
-        //Abrir una Conexion - POST - GET
-        http.open('POST', url, true);
-        //Enviar Datos
-        http.send(JSON.stringify(listaCarrito));
-        //verificar estados
-        http.onreadystatechange = function () {
-            if (this.readyState == 4 && this.status == 200) {
-                const res = JSON.parse(this.responseText);
-                let html = '';
-                if (res.productos.length > 0) {
-                    res.productos.forEach(producto => {
-                        html += `<tr>
-                            <td>${producto.nombre}</td>
-                            <td>${producto.precio_compra}</td>
-                            <td width="100">
-                            <input type="number" class="form-control inputCantidad" data-id="${producto.id}" value="${producto.cantidad}" placeholder="Cantidad">
-                            </td>
-                            <td>${producto.subTotalCompra}</td>
-                            <td><button class="btn btn-danger btnEliminar" data-id="${producto.id}" type="button"><i class="fas fa-trash"></i></button></td>
-                        </tr>`;
-                    });
-                    tblNuevaCompra.innerHTML = html;
-                    totalPagar.value = res.totalCompra;
-                    btnEliminarProducto();
-                    agregarCantidad();
-                } else {
-                    tblNuevaCompra.innerHTML = '';
-                }
-            }
-        }
-    } else {
-        tblNuevaCompra.innerHTML = `<tr>
-            <td colspan="4" class="text-center">CARRITO VACIO</td>
-        </tr>`;
+    renderCarrito(tblNuevaCompra);
+}
+
+function limpiarProveedor() {
+    document.querySelector('#buscarProveedor').value = '';
+    idProveedor.value = '';
+    telefonoProveedor.value = '';
+    direccionProveedor.innerHTML = '';
+}
+
+async function verReporte(idCompra) {
+    const result = await Swal.fire({
+        title: '¿Desea generar reporte?',
+        showDenyButton: true,
+        showCancelButton: true,
+        confirmButtonText: 'Ticket',
+        denyButtonText: 'Factura',
+        cancelButtonText: 'Cerrar',
+    });
+    if (result.isConfirmed) {
+        window.open(base_url + 'compras/reporte/ticked/' + idCompra, '_blank');
+    } else if (result.isDenied) {
+        window.open(base_url + 'compras/reporte/factura/' + idCompra, '_blank');
     }
 }
 
-function verReporte(idCompra) {
-    Swal.fire({
-        title: 'Desea Generar Reporte?',
-        showDenyButton: true,
-        showCancelButton: true,
-        confirmButtonText: 'Ticked',
-        denyButtonText: `Factura`,
-    }).then((result) => {
-        /* Read more about isConfirmed, isDenied below */
-        if (result.isConfirmed) {
-            const ruta = base_url + 'compras/reporte/ticked/' + idCompra;
-            window.open(ruta, '_blank');
-        } else if (result.isDenied) {
-            const ruta = base_url + 'compras/reporte/factura/' + idCompra;
-            window.open(ruta, '_blank');
-        }
-    })
-}
-
-function anularCompra(idCompra) {
-    Swal.fire({
-        title: 'Esta seguro de anular la compra?',
-        text: "El stock de los productos cambiarán!",
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#3085d6',
-        cancelButtonColor: '#d33',
-        confirmButtonText: 'Si, Anular!'
-    }).then((result) => {
-        if (result.isConfirmed) {
-            const url = base_url + 'compras/anular/' + idCompra;
-            //hacer una instancia del objeto XMLHttpRequest 
-            const http = new XMLHttpRequest();
-            //Abrir una Conexion - POST - GET
-            http.open('GET', url, true);
-            //Enviar Datos
-            http.send();
-            //verificar estados
-            http.onreadystatechange = function () {
-                if (this.readyState == 4 && this.status == 200) {
-                    const res = JSON.parse(this.responseText);
-                    alertaPersonalizada(res.type, res.msg);
-                    if (res.type == 'success') {
-                        tblHistorial.ajax.reload();
-                    }
-                }
-            }
-        }
-    })
+async function anularCompra(idCompra) {
+    const ok = await confirmar('¿Está seguro de anular la compra?', 'El stock de los productos cambiará.', 'Sí, anular');
+    if (!ok) return;
+    const res = await apiPost(base_url + 'compras/anular/' + idCompra);
+    if (!res) return;
+    alertaPersonalizada(res.type, res.msg);
+    if (res.type == 'success') {
+        tblHistorial.ajax.reload(null, false);
+    }
 }

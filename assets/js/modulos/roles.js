@@ -57,32 +57,21 @@ function eliminarRol(idRol) {
     eliminarRegistros(url, tblRoles);
 }
 
-function editarRol(idRol) {
+async function editarRol(idRol) {
     errorNombre.textContent = '';
-    const url = base_url + 'roles/editar/' + idRol;
-    //hacer una instancia del objeto XMLHttpRequest 
-    const http = new XMLHttpRequest();
-    //Abrir una Conexion - POST - GET
-    http.open('GET', url, true);
-    //Enviar Datos
-    http.send();
-    //verificar estados
-    http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-            const res = JSON.parse(this.responseText);
-            let arreglo = res.permisos;            
-            for (let i = 0; i < listaCheck.length; i++) {
-                listaCheck[i].removeAttribute('checked');
-                let result = arreglo.includes(listaCheck[i].value);
-                //let result = arreglo.filter(element => element == listaCheck[i].value);
-                if (result) {
-                    listaCheck[i].setAttribute('checked', 'checked');
-                }           
-            }
-            id.value = res.rol.id;
-            nombre.value = res.rol.nombre;
-            btnAccion.textContent = 'Actualizar';
-            firstTab.show()
-        }
+    const res = await api(base_url + 'roles/editar/' + idRol);
+    if (!res) return;
+    let arreglo = res.permisos;            
+    for (let i = 0; i < listaCheck.length; i++) {
+        listaCheck[i].removeAttribute('checked');
+        let result = arreglo.includes(listaCheck[i].value);
+        //let result = arreglo.filter(element => element == listaCheck[i].value);
+        if (result) {
+            listaCheck[i].setAttribute('checked', 'checked');
+        }           
     }
+    id.value = res.rol.id;
+    nombre.value = res.rol.nombre;
+    btnAccion.textContent = 'Actualizar';
+    firstTab.show()
 }

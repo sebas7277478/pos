@@ -49,23 +49,12 @@ function eliminarCategoria(idCategoria) {
     eliminarRegistros(url, tblCategorias);
 }
 
-function editarCategoria(idCategoria) {
+async function editarCategoria(idCategoria) {
     errorNombre.textContent = '';
-    const url = base_url + 'categorias/editar/' + idCategoria;
-    //hacer una instancia del objeto XMLHttpRequest 
-    const http = new XMLHttpRequest();
-    //Abrir una Conexion - POST - GET
-    http.open('GET', url, true);
-    //Enviar Datos
-    http.send();
-    //verificar estados
-    http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-            const res = JSON.parse(this.responseText);
-            id.value = res.id;
-            nombre.value = res.categoria;
-            btnAccion.textContent = 'Actualizar';
-            firstTab.show()
-        }
-    }
+    const res = await api(base_url + 'categorias/editar/' + idCategoria);
+    if (!res) return;
+    id.value = res.id;
+    nombre.value = res.categoria;
+    btnAccion.textContent = 'Actualizar';
+    firstTab.show()
 }

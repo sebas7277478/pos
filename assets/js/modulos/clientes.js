@@ -89,8 +89,10 @@ document.addEventListener('DOMContentLoaded', function () {
             errorDireccion.textContent = 'LA DIRECCIÓN ES REQUERIDO';
         } else {
             const url = base_url + 'clientes/registrar';
-            insertarRegistros(url, this, tblClientes, btnAccion, false);
-            editorDireccion.setData('');
+            insertarRegistros(url, this, tblClientes, btnAccion, false).then((res) => {
+                // Solo se limpia la dirección si se guardó (si falla, el usuario no pierde lo escrito).
+                if (res && res.type == 'success') editorDireccion.setData('');
+            });
         }
 
     })
@@ -102,30 +104,19 @@ function eliminarCliente(idCliente) {
     eliminarRegistros(url, tblClientes);
 }
 
-function editarCliente(idCliente) {
+async function editarCliente(idCliente) {
     limpiarCampos();
-    const url = base_url + 'clientes/editar/' + idCliente;
-    //hacer una instancia del objeto XMLHttpRequest 
-    const http = new XMLHttpRequest();
-    //Abrir una Conexion - POST - GET
-    http.open('GET', url, true);
-    //Enviar Datos
-    http.send();
-    //verificar estados
-    http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-            const res = JSON.parse(this.responseText);
-            id.value = res.id;
-            identidad.value = res.identidad;
-            num_identidad.value = res.num_identidad;
-            nombre.value = res.nombre;
-            telefono.value = res.telefono;
-            correo.value = res.correo;
-            editorDireccion.setData(res.direccion);
-            btnAccion.textContent = 'Actualizar';
-            firstTab.show()
-        }
-    }
+    const res = await api(base_url + 'clientes/editar/' + idCliente);
+    if (!res) return;
+    id.value = res.id;
+    identidad.value = res.identidad;
+    num_identidad.value = res.num_identidad;
+    nombre.value = res.nombre;
+    telefono.value = res.telefono;
+    correo.value = res.correo;
+    editorDireccion.setData(res.direccion);
+    btnAccion.textContent = 'Actualizar';
+    firstTab.show()
 }
 
 function limpiarCampos() {

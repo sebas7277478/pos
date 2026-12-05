@@ -98,29 +98,18 @@ function eliminarProveedor(idProveedor){
     eliminarRegistros(url, tblProveedores);
 }
 
-function editarProveedor(idProveedor) {
+async function editarProveedor(idProveedor) {
     limpiarCampos();
-    const url = base_url + 'proveedor/editar/' + idProveedor;
-    //hacer una instancia del objeto XMLHttpRequest 
-    const http = new XMLHttpRequest();
-    //Abrir una Conexion - POST - GET
-    http.open('GET', url, true);
-    //Enviar Datos
-    http.send();
-    //verificar estados
-    http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-            const res = JSON.parse(this.responseText);
-            id.value = res.id;
-            ruc.value = res.ruc;
-            nombre.value = res.nombre;
-            telefono.value = res.telefono;
-            correo.value = res.correo;
-            editorDireccion.setData(res.direccion);
-            btnAccion.textContent = 'Actualizar';
-            firstTab.show()
-        }
-    }
+    const res = await api(base_url + 'proveedor/editar/' + idProveedor);
+    if (!res) return;
+    id.value = res.id;
+    ruc.value = res.ruc;
+    nombre.value = res.nombre;
+    telefono.value = res.telefono;
+    correo.value = res.correo;
+    editorDireccion.setData(res.direccion);
+    btnAccion.textContent = 'Actualizar';
+    firstTab.show()
 }
 
 function limpiarCampos() {

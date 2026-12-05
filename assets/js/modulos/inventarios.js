@@ -110,34 +110,26 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     //procesar ajuste de inventario
-    btnProcesar.addEventListener('click', function () {
-        if (idProductoAjuste.value == '' && buscarNombreAjuste.value == '') {
-            alertaPersonalizada('warning', 'EL PRODUCTO ES REQUERIDO');
-        } else if (cantidadAjuste.value == '') {
-            alertaPersonalizada('warning', 'LA CANTIDAD ES REQUERIDO');
-        } else {
-            const url = base_url + 'inventarios/procesarAjuste';
-            //hacer una instancia del objeto XMLHttpRequest 
-            const http = new XMLHttpRequest();
-            //Abrir una Conexion - POST - GET
-            http.open('POST', url, true);
-            //Enviar Datos
-            http.send(JSON.stringify({
-                idProducto: idProductoAjuste.value,
-                cantidad: cantidadAjuste.value
-            }));
-            //verificar estados
-            http.onreadystatechange = function () {
-                if (this.readyState == 4 && this.status == 200) {
-                    console.log(this.responseText);
-                    const res = JSON.parse(this.responseText);
-                    alertaPersonalizada(res.type, res.msg);
-                    if (res.type == 'success') {
-                        modalAjuste.hide();
-                        cargarInventario(base_url + 'inventarios/listarMovimientos');
-                    }
-                }
-            }
+    btnProcesar.addEventListener('click', async function () {
+        const cantidad = aNumero(cantidadAjuste.value);
+        if (idProductoAjuste.value == '') {
+            alertaPersonalizada('warning', 'BUSQUE Y SELECCIONE EL PRODUCTO');
+            return;
+        }
+        if (!Number.isInteger(cantidad) || cantidad === 0) {
+            alertaPersonalizada('warning', 'LA CANTIDAD DEBE SER UN ENTERO DISTINTO DE 0 (EJ: 5 O -3)');
+            cantidadAjuste.focus();
+            return;
+        }
+        const res = await apiPost(base_url + 'inventarios/procesarAjuste', {
+            idProducto: idProductoAjuste.value,
+            cantidad: cantidad
+        }, { boton: btnProcesar });
+        if (!res) return;
+        alertaPersonalizada(res.type, res.msg);
+        if (res.type == 'success') {
+            modalAjuste.hide();
+            tblInventario.ajax.reload(null, false);
         }
     })
 
@@ -159,30 +151,17 @@ document.addEventListener('DOMContentLoaded', function () {
         inputBuscarCodigo.focus();
     })
 
-    inputBuscarCodigo.addEventListener('keyup', function (e) {
-        if (e.keyCode === 13) {
-            const url = base_url + 'productos/buscarPorCodigo/' + e.target.value;
-            //hacer una instancia del objeto XMLHttpRequest 
-            const http = new XMLHttpRequest();
-            //Abrir una Conexion - POST - GET
-            http.open('GET', url, true);
-            //Enviar Datos
-            http.send();
-            //verificar estados
-            http.onreadystatechange = function () {
-                if (this.readyState == 4 && this.status == 200) {
-                    const res = JSON.parse(this.responseText);
-                    errorBusqueda.textContent = '';
-                    if (res.estado) {
-                        reporteKardex(res.datos.id);
-                    } else {
-                        errorBusqueda.textContent = 'CODIGO NO EXISTE';
-                        //alertaPersonalizada('warning', 'CODIGO NO EXISTE');
-                    }
-                }
-            }
+    inputBuscarCodigo.addEventListener('keydown', async function (e) {
+        if (e.key !== 'Enter' || e.target.value.trim() === '') return;
+        e.preventDefault();
+        errorBusqueda.textContent = '';
+        const res = await api(base_url + 'productos/buscarPorCodigo/' + encodeURIComponent(e.target.value.trim()));
+        if (!res) return;
+        if (res.estado) {
+            reporteKardex(res.datos.id);
+        } else {
+            errorBusqueda.textContent = 'CODIGO NO EXISTE';
         }
-        return;
     })
 
     //autocomplete productos
@@ -235,53 +214,21 @@ function cargarInventario(ruta) {
     });
 }
 
-function productoPorCodigo(valor) {
-    const url = base_url + 'productos/buscarPorCodigo/' + valor;
-    //hacer una instancia del objeto XMLHttpRequest 
-    const http = new XMLHttpRequest();
-    //Abrir una Conexion - POST - GET
-    http.open('GET', url, true);
-    //Enviar Datos
-    http.send();
-    //verificar estados
-    http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-            const res = JSON.parse(this.responseText);
-            errorBusquedaAjuste.textContent = '';
-            if (res.estado) {
-                idProductoAjuste.value = res.datos.id;
-                buscarCodigoAjuste.value = res.datos.descripcion;
-                cantidadAjuste.focus();
-            } else {
-                errorBusquedaAjuste.textContent = 'CODIGO NO EXISTE';
-                //alertaPersonalizada('warning', 'CODIGO NO EXISTE');
-            }
-        }
+async function productoPorCodigo(valor) {
+    errorBusquedaAjuste.textContent = '';
+    idProductoAjuste.value = '';
+    const res = await api(base_url + 'productos/buscarPorCodigo/' + encodeURIComponent(String(valor).trim()));
+    if (!res) return;
+    if (res.estado) {
+        idProductoAjuste.value = res.datos.id;
+        buscarCodigoAjuste.value = res.datos.descripcion;
+        cantidadAjuste.focus();
+    } else {
+        errorBusquedaAjuste.textContent = 'CODIGO NO EXISTE';
     }
 }
 
+// Se abre directo (antes esperaba 2 segundos y el navegador bloqueaba la ventana emergente).
 function reporteKardex(idProducto) {
-    let timerInterval
-    Swal.fire({
-        title: 'Entradas y Salidas',
-        html: 'Generando Reporte <b></b> milliseconds.',
-        timer: 2000,
-        timerProgressBar: true,
-        didOpen: () => {
-            Swal.showLoading()
-            const b = Swal.getHtmlContainer().querySelector('b')
-            timerInterval = setInterval(() => {
-                b.textContent = Swal.getTimerLeft()
-            }, 100)
-        },
-        willClose: () => {
-            clearInterval(timerInterval)
-        }
-    }).then((result) => {
-        /* Read more about handling dismissals below */
-        if (result.dismiss === Swal.DismissReason.timer) {
-            const ruta = base_url + 'inventarios/kardex/' + idProducto;
-            window.open(ruta, '_blank');
-        }
-    })
+    window.open(base_url + 'inventarios/kardex/' + idProducto, '_blank');
 }
