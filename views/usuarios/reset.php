@@ -62,8 +62,10 @@
 	<!-- end wrapper -->
 	<script>
 		const base_url = '<?php echo BASE_URL; ?>';
+		const CSRF_TOKEN = '<?php echo CSRF_TOKEN; ?>';
 	</script>
 	<script src="<?php echo BASE_URL . 'assets/js/sweetalert2.all.min.js'; ?>"></script>
+	<script src="<?php echo BASE_URL . 'assets/js/api.js'; ?>"></script>
 	<script src="<?php echo BASE_URL . 'assets/js/restablecer.js'; ?>"></script>
 </body>
 

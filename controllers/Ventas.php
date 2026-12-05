@@ -84,6 +84,9 @@ class Ventas extends Controller
         // La venta YA esta guardada. Si la impresora falla, solo se avisa:
         // el cajero debe recibir "success" para que se limpie el carrito.
         $respuesta = ['msg' => 'VENTA GENERADA', 'type' => 'success', 'idVenta' => $idVenta];
+        // Serie de la próxima venta, para actualizar la pantalla sin recargarla.
+        $resultSerie = $this->model->getSerie();
+        $respuesta['siguienteSerie'] = $this->generate_numbers(((int) $resultSerie['total']) + 1, 1, 8)[0];
         if (!empty($datos['impresion'])) {
             $nivel = ob_get_level();
             ob_start();
@@ -142,26 +145,37 @@ class Ventas extends Controller
 
     public function listarServerSide()
     {
-        $draw   = intval($_POST['draw'] ?? 0);
-        $start  = intval($_POST['start'] ?? 0);
-        $length = intval($_POST['length'] ?? 10);
+        header('Content-Type: application/json; charset=utf-8');
+        // Búsqueda, orden y paginación en SQL (el buscador de la tabla ahora sí funciona).
+        $respuesta = $this->model->paginarDataTables(
+            "v.id, v.fecha, v.hora, v.total, c.nombre, v.serie, v.metodo, v.estado,
+             (SELECT SUM(ganancia) FROM venta_detalle WHERE id_venta = v.id) AS ganancia_total",
+            "FROM ventas v INNER JOIN clientes c ON c.id = v.id_cliente WHERE 1=1",
+            array(),
+            array(
+                'fecha' => 'v.fecha',
+                'hora' => 'v.hora',
+                'total' => 'v.total',
+                'nombre' => 'c.nombre',
+                'serie' => 'v.serie',
+                'metodo' => 'v.metodo',
+            ),
+            'v.id DESC',
+            $_POST
+        );
 
-        // La ganancia total ya viene calculada por SQL
-        $ventas = $this->model->listarVentasServerSide($length, $start);
-        $total  = $this->model->totalVentas();
-
-        // Formatear salida SIN lógica pesada ni consultas extra
-        foreach ($ventas as &$v) {
-            $v['ganancia'] = number_format($v['ganancia_total'] ?? 0, 2); // Simplemente mostramos el valor
-
+        foreach ($respuesta['data'] as &$v) {
+            $v['ganancia'] = number_format($v['ganancia_total'] ?? 0, 2);
+            $id = (int) $v['id'];
             if ($v['estado'] == 1) {
-                $v['acciones'] = '<div><a class="btn btn-warning" onclick="anularVenta(' . $v['id'] . ')"><i class="fas fa-trash"></i></a><a class="btn btn-danger" onclick="verReporte(' . $v['id'] . ')"><i class="fas fa-file-pdf"></i></a></div>';
+                $v['acciones'] = '<div><a class="btn btn-warning" title="Anular" onclick="anularVenta(' . $id . ')"><i class="fas fa-trash"></i></a><a class="btn btn-danger" title="Reporte" onclick="verReporte(' . $id . ')"><i class="fas fa-file-pdf"></i></a></div>';
             } else {
-                $v['acciones'] = '<div><span class="badge bg-info">Anulado</span><a class="btn btn-danger" onclick="verReporte(' . $v['id'] . ')"><i class="fas fa-file-pdf"></i></a></div>';
+                $v['acciones'] = '<div><span class="badge bg-info">Anulado</span><a class="btn btn-danger" title="Reporte" onclick="verReporte(' . $id . ')"><i class="fas fa-file-pdf"></i></a></div>';
             }
         }
+        unset($v);
 
-        echo json_encode(["draw" => $draw, "recordsTotal" => $total, "recordsFiltered" => $total, "data" => $ventas], JSON_UNESCAPED_UNICODE);
+        echo json_encode($respuesta, JSON_UNESCAPED_UNICODE);
         die();
     }
 

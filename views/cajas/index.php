@@ -19,6 +19,11 @@
                             echo 'CAJA CERRADA';
                         } ?></h6>
                 </div>
+                <?php if (empty($data['caja'])) { ?>
+                    <button type="button" class="btn btn-light btn-sm ms-auto me-4" id="btnMostrarAbrirCaja" data-bs-toggle="modal" data-bs-target="#modalCaja">
+                        <i class="fas fa-box-open"></i> Abrir caja
+                    </button>
+                <?php } ?>
             </div>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
@@ -34,7 +39,7 @@
                         <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#modalCaja"><i class="fas fa-box"></i> Abrir Caja</a>
                         </li>
                     <?php } else { ?>
-                        <li><a class="dropdown-item" href="#" onclick="cerrarCaja()"><i class="fas fa-lock"></i> Cerrar Caja</a>
+                        <li><a class="dropdown-item" href="#" onclick="cerrarCaja(); return false;"><i class="fas fa-lock"></i> Cerrar Caja</a>
                         </li>
                     <?php } ?>
                 </ul>

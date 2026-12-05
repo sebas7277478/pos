@@ -37,21 +37,38 @@ class Inventarios extends Controller
     {
         header('Content-Type: application/json; charset=utf-8');
 
-        if (empty($datos)) {
-            $data = $this->model->getMovimientos($this->id_usuario);
-        } else {
+        // Paginado en el servidor: antes se mandaban hasta 5000 movimientos al navegador.
+        $from = "FROM inventario i INNER JOIN productos p ON i.id_producto = p.id WHERE 1=1";
+        $params = array();
+        if (!empty($datos)) {
             $array = explode('-', $datos);
             $anio = isset($array[0]) ? intval($array[0]) : 0;
             $mes = isset($array[1]) ? intval($array[1]) : 0;
-            if ($anio <= 0 || $mes <= 0) {
+            if ($anio <= 0 || $mes <= 0 || $mes > 12) {
                 http_response_code(400);
                 echo json_encode(['msg' => 'Parámetros de fecha inválidos', 'type' => 'warning']);
                 exit;
             }
-            $data = $this->model->getMovimientosMes($anio, $mes, $this->id_usuario);
+            $desde = sprintf('%04d-%02d-01', $anio, $mes);
+            $from .= " AND i.fecha >= ? AND i.fecha < DATE_ADD(?, INTERVAL 1 MONTH)";
+            $params = array($desde, $desde);
         }
 
-        echo json_encode($data, JSON_UNESCAPED_UNICODE);
+        $respuesta = $this->model->paginarDataTables(
+            "i.id, i.movimiento, i.accion, i.cantidad, i.stock_actual, i.fecha, p.descripcion",
+            $from,
+            $params,
+            array(
+                'descripcion' => 'p.descripcion',
+                'movimiento' => 'i.movimiento',
+                'fecha' => 'i.fecha',
+                'cantidad' => 'i.cantidad',
+            ),
+            'i.id DESC',
+            $_POST,
+            array('fecha', 'cantidad')
+        );
+        echo json_encode($respuesta, JSON_UNESCAPED_UNICODE);
         exit;
     }
 

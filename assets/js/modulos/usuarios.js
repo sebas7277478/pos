@@ -84,32 +84,21 @@ function eliminarUsuario(idUsuario) {
     eliminarRegistros(url, tblUsuarios);
 }
 // function para recuperar los datos
-function editarUsuario(idUsuario) {
+async function editarUsuario(idUsuario) {
     limpiarCampos();
-    const url = base_url + 'usuarios/editar/' + idUsuario;
-    //hacer una instancia del objeto XMLHttpRequest 
-    const http = new XMLHttpRequest();
-    //Abrir una Conexion - POST - GET
-    http.open('GET', url, true);
-    //Enviar Datos
-    http.send();
-    //verificar estados
-    http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-            const res = JSON.parse(this.responseText);
-            id.value = res.id;
-            nombres.value = res.nombre;
-            apellidos.value = res.apellido;
-            correo.value = res.correo;
-            telefono.value = res.telefono;
-            direccion.value = res.direccion;
-            rol.value = res.rol;
-            clave.value = '0000000';
-            clave.setAttribute('readonly', 'readonly');
-            btnAccion.textContent = 'Actualizar';
-            firstTab.show()
-        }
-    }
+    const res = await api(base_url + 'usuarios/editar/' + idUsuario);
+    if (!res) return;
+    id.value = res.id;
+    nombres.value = res.nombre;
+    apellidos.value = res.apellido;
+    correo.value = res.correo;
+    telefono.value = res.telefono;
+    direccion.value = res.direccion;
+    rol.value = res.rol;
+    clave.value = '0000000';
+    clave.setAttribute('readonly', 'readonly');
+    btnAccion.textContent = 'Actualizar';
+    firstTab.show()
 }
 function limpiarCampos() {
     errorNombre.textContent = '';

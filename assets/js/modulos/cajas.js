@@ -10,31 +10,32 @@ let tblGastos, myChart;
 
 document.addEventListener("DOMContentLoaded", function () {
   //verficar estado
-  btnAbrirCaja.addEventListener("click", function () {
-    if (monto_inicial.value == "") {
-      alertaPersonalizada("warning", "EL MONTO ES REQUERIDO");
-    } else {
-      const url = base_url + "cajas/abrirCaja";
-      //hacer una instancia del objeto XMLHttpRequest
-      const http = new XMLHttpRequest();
-      //Abrir una Conexion - POST - GET
-      http.open("POST", url, true);
-      //Enviar Datos
-      http.send(
-        JSON.stringify({
-          monto: monto_inicial.value,
-        }),
-      );
-      //verificar estados
-      http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-          const res = JSON.parse(this.responseText);
-          alertaPersonalizada(res.type, res.msg);
-          window.location.reload();
-        }
-      };
-    }
-  });
+  if (btnAbrirCaja) {
+    const modalCaja = document.querySelector("#modalCaja");
+    if (modalCaja) modalCaja.addEventListener("shown.bs.modal", () => monto_inicial.focus());
+    monto_inicial.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        btnAbrirCaja.click();
+      }
+    });
+    btnAbrirCaja.addEventListener("click", async function () {
+      const monto = aNumero(monto_inicial.value);
+      if (monto_inicial.value == "" || isNaN(monto) || monto < 0) {
+        alertaPersonalizada("warning", "INGRESE UN MONTO INICIAL VÁLIDO");
+        monto_inicial.focus();
+        return;
+      }
+      const res = await apiPost(base_url + "cajas/abrirCaja", { monto: monto }, { boton: btnAbrirCaja });
+      if (!res) return;
+      alertaPersonalizada(res.type, res.msg);
+      if (res.type == "success") {
+        // La página cambia de "abrir caja" a "caja abierta": aquí sí se recarga.
+        botonCargando(btnAbrirCaja, true);
+        setTimeout(() => window.location.reload(), 800);
+      }
+    });
+  }
   if (formulario && document.querySelector("#reporteMovimiento")) {
     //cargar datos con el plugin datatables
     $("#tblAperturaCierre").DataTable({
@@ -109,7 +110,13 @@ document.addEventListener("DOMContentLoaded", function () {
         url: base_url + "cajas/listarGastos",
         dataSrc: "",
       },
-      columns: [{ data: "fecha" }, { data: "monto" }, { data: "descripcion" }, { data: "foto" }],
+      columns: [
+        { data: "fecha" },
+        { data: "monto" },
+        // La descripción viene del editor de texto: se muestra solo el texto.
+        { data: "descripcion", render: (d, tipo) => (tipo === "display" ? escaparHtml(textoPlano(d)) : d) },
+        { data: "foto" },
+      ],
       language: {
         url: base_url + "assets/js/espanol.json",
       },
@@ -125,17 +132,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
 function movimientos() {
   const url = base_url + "cajas/movimientos";
-  //hacer una instancia del objeto XMLHttpRequest
-  const http = new XMLHttpRequest();
-  //Abrir una Conexion - POST - GET
-  http.open("GET", url, true);
-  //Enviar Datos
-  http.send();
-  //verificar estados
-  http.onreadystatechange = function () {
-    if (this.readyState == 4 && this.status == 200) {
-      const res = JSON.parse(this.responseText);
+  api(url).then((res) => {
+    if (!res) return;
       var ctx = document.getElementById("reporteMovimiento").getContext("2d");
+      if (myChart) myChart.destroy();
 
       myChart = new Chart(ctx, {
         type: "pie",
@@ -202,37 +202,20 @@ function movimientos() {
                     <div><i class="fas fa-check-circle"></i> Saldo </div> <span class="badge bg-danger rounded-pill">${res.moneda + " " + res.saldoDecimal}</span>
                 </li>`;
       document.querySelector("#listaMovimientos").innerHTML = html;
-    }
-  };
+      });;
 }
 
-function cerrarCaja() {
-  Swal.fire({
-    title: "Esta seguro de cerrar la caja?",
-    text: "Los movimientos comenzarán desde cerro!",
-    icon: "warning",
-    showCancelButton: true,
-    confirmButtonColor: "#3085d6",
-    cancelButtonColor: "#d33",
-    confirmButtonText: "Si, Cerrar!",
-  }).then((result) => {
-    if (result.isConfirmed) {
-      const url = base_url + "cajas/cerrarCaja";
-      //hacer una instancia del objeto XMLHttpRequest
-      const http = new XMLHttpRequest();
-      //Abrir una Conexion - POST - GET
-      http.open("GET", url, true);
-      //Enviar Datos
-      http.send();
-      //verificar estados
-      http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-          const res = JSON.parse(this.responseText);
-          if (res.type == "success") {
-            window.location.reload();
-          }
-        }
-      };
-    }
-  });
+async function cerrarCaja(boton) {
+  const ok = await confirmar(
+    "¿Está seguro de cerrar la caja?",
+    "Los movimientos siguientes irán a una nueva caja.",
+    "Sí, cerrar"
+  );
+  if (!ok) return;
+  const res = await apiPost(base_url + "cajas/cerrarCaja", null, { boton: boton instanceof HTMLElement ? boton : null });
+  if (!res) return;
+  alertaPersonalizada(res.type, res.msg);
+  if (res.type == "success") {
+    setTimeout(() => window.location.reload(), 800);
+  }
 }

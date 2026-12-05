@@ -1,3 +1,12 @@
+/**
+ * busqueda.js - Búsqueda de productos y carrito (ventas, compras, cotizaciones, apartados).
+ *
+ * El carrito vive en localStorage (no se pierde al recargar) y se calcula en el navegador:
+ * agregar, cambiar cantidad o precio NO hace peticiones al servidor. El servidor vuelve a
+ * validar stock y precios al cobrar (la venta se rechaza si ya no hay stock).
+ *
+ * Cada módulo define mostrarProducto() con renderCarrito(...) y, si quiere, alCambiarCarrito(total).
+ */
 const inputBuscarCodigo = document.querySelector('#buscarProductoCodigo');
 const inputBuscarNombre = document.querySelector('#buscarProductoNombre');
 const inputBuscarNombreVentas = document.querySelector('#buscarProductoNombreVentas');
@@ -15,20 +24,276 @@ const totalPagar = document.querySelector('#totalPagar');
 const desde = document.querySelector('#desde');
 const hasta = document.querySelector('#hasta');
 
-let listaCarrito, tblHistorial;
+// En ventas y apartados se controla el stock; en compras se usa el precio de compra.
+const carritoControlaStock = nombreKey === 'posVenta' || nombreKey === 'posApartados';
+const carritoUsaPrecioCompra = nombreKey === 'posCompra';
+
+let listaCarrito = [], tblHistorial;
+
+// ---------------------------------------------------------------------------
+// Utilidades numéricas
+// ---------------------------------------------------------------------------
+function totalCarrito() {
+    return redondear2(listaCarrito.reduce((t, p) => t + (aNumero(p.precio) || 0) * (parseInt(p.cantidad) || 0), 0));
+}
+
+// ---------------------------------------------------------------------------
+// Persistencia
+// ---------------------------------------------------------------------------
+function cargarCarrito() {
+    try {
+        const guardado = JSON.parse(localStorage.getItem(nombreKey) || '[]');
+        listaCarrito = Array.isArray(guardado) ? guardado : [];
+    } catch (e) {
+        listaCarrito = [];
+    }
+}
+function guardarCarrito() {
+    if (listaCarrito.length) {
+        localStorage.setItem(nombreKey, JSON.stringify(listaCarrito));
+    } else {
+        localStorage.removeItem(nombreKey);
+    }
+}
+function vaciarCarrito() {
+    listaCarrito = [];
+    guardarCarrito();
+    mostrarProducto();
+}
+function buscarEnCarrito(idProducto) {
+    return listaCarrito.find((p) => p.id == idProducto);
+}
+
+/**
+ * Al abrir la página se completan nombre/stock de lo que ya estaba en el carrito
+ * (una sola petición) y se avisa si algún producto ya no tiene stock suficiente.
+ */
+async function sincronizarCarrito() {
+    if (!listaCarrito.length) return;
+    const res = await apiPost(base_url + 'productos/mostrarDatos', listaCarrito, { silencioso: true });
+    if (!res || !Array.isArray(res.productos)) return;
+    const avisos = [];
+    res.productos.forEach((p) => {
+        const item = buscarEnCarrito(p.id);
+        if (!item) return;
+        item.nombre = p.nombre;
+        if (p.stock !== undefined) item.stock = parseInt(p.stock);
+        if (p.costo !== undefined) item.costo = p.costo;
+        if (carritoControlaStock && item.stock !== undefined && parseInt(item.cantidad) > item.stock) {
+            avisos.push(p.nombre + ' (stock: ' + item.stock + ')');
+        }
+    });
+    guardarCarrito();
+    mostrarProducto();
+    if (avisos.length) {
+        alertaPersonalizada('warning', 'STOCK INSUFICIENTE: ' + avisos.join(', '));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Dibujar el carrito (lo usan todos los módulos)
+// ---------------------------------------------------------------------------
+/**
+ * @param {HTMLElement} tbody
+ * @param {object} op
+ * @param {boolean} [op.precioEditable=false] muestra el precio como campo editable (ventas)
+ */
+function renderCarrito(tbody, op = {}) {
+    if (!listaCarrito.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center">CARRITO VACIO</td></tr>';
+        if (totalPagar) totalPagar.value = '';
+        if (typeof alCambiarCarrito === 'function') alCambiarCarrito(0);
+        return;
+    }
+    let html = '';
+    listaCarrito.forEach((p) => {
+        const id = escaparHtml(p.id);
+        const precio = aNumero(p.precio) || 0;
+        const subtotal = precio * (parseInt(p.cantidad) || 0);
+        const stockInfo = carritoControlaStock && p.stock !== undefined
+            ? `<small class="text-muted d-block">Stock: ${escaparHtml(p.stock)}</small>` : '';
+        const celdaPrecio = op.precioEditable
+            ? `<input type="number" class="form-control inputPrecio" data-id="${id}" value="${precio.toFixed(2)}" min="0" step="0.01" aria-label="Precio">`
+            : formatoMoneda(precio);
+        html += `<tr data-id="${id}">
+            <td>${escaparHtml(p.nombre || ('Producto #' + p.id))}${stockInfo}</td>
+            <td width="150">${celdaPrecio}</td>
+            <td width="110"><input type="number" class="form-control inputCantidad" data-id="${id}" value="${escaparHtml(p.cantidad)}" min="1" step="1" aria-label="Cantidad"></td>
+            <td class="celdaSubtotal">${formatoMoneda(subtotal)}</td>
+            <td><button class="btn btn-sm btn-danger btnEliminar" data-id="${id}" type="button" title="Quitar"><i class="fas fa-trash"></i></button></td>
+        </tr>`;
+    });
+    tbody.innerHTML = html;
+    actualizarTotales();
+    // Eventos por delegación: se registran una sola vez por tabla.
+    if (!tbody.dataset.eventosCarrito) {
+        tbody.dataset.eventosCarrito = '1';
+        tbody.addEventListener('change', function (e) {
+            if (e.target.classList.contains('inputCantidad')) {
+                cambiarCantidad(e.target.dataset.id, e.target.value, e.target);
+            } else if (e.target.classList.contains('inputPrecio')) {
+                cambiarPrecio(e.target.dataset.id, e.target.value, e.target);
+            }
+        });
+        tbody.addEventListener('click', function (e) {
+            const btn = e.target.closest('.btnEliminar');
+            if (btn) eliminarProducto(btn.dataset.id);
+        });
+    }
+}
+
+/** Actualiza solo el subtotal de una fila y el total (no redibuja la tabla, no se pierde el foco). */
+function actualizarFila(idProducto) {
+    const item = buscarEnCarrito(idProducto);
+    const fila = document.querySelector(`tr[data-id="${CSS.escape(String(idProducto))}"]`);
+    if (item && fila) {
+        const celda = fila.querySelector('.celdaSubtotal');
+        if (celda) celda.textContent = formatoMoneda((aNumero(item.precio) || 0) * (parseInt(item.cantidad) || 0));
+    }
+    actualizarTotales();
+}
+
+function actualizarTotales() {
+    const total = totalCarrito();
+    if (totalPagar) totalPagar.value = formatoMoneda(total);
+    if (typeof alCambiarCarrito === 'function') alCambiarCarrito(total);
+}
+
+// ---------------------------------------------------------------------------
+// Operaciones del carrito
+// ---------------------------------------------------------------------------
+//agregar productos a localStorage
+function agregarProducto(idProducto, cantidad, stockActual, precio, nombreProducto, costo) {
+    const stock = parseInt(stockActual);
+    const item = buscarEnCarrito(idProducto);
+    const nuevaCantidad = (item ? parseInt(item.cantidad) : 0) + parseInt(cantidad);
+
+    if (carritoControlaStock && (isNaN(stock) || stock <= 0 || nuevaCantidad > stock)) {
+        alertaPersonalizada('warning', 'STOCK NO DISPONIBLE' + (stock > 0 ? ' (máximo ' + stock + ')' : ''));
+        return;
+    }
+    if (item) {
+        item.cantidad = nuevaCantidad;
+        item.stock = isNaN(stock) ? item.stock : stock;
+    } else {
+        listaCarrito.push({
+            id: idProducto,
+            cantidad: parseInt(cantidad),
+            precio: precio,
+            nombre: nombreProducto,
+            stock: isNaN(stock) ? undefined : stock,
+            costo: costo,
+        });
+    }
+    guardarCarrito();
+    mostrarProducto();
+    alertaPersonalizada('success', 'PRODUCTO AGREGADO');
+}
+
+//eliminar productos del carrito
+function eliminarProducto(idProducto) {
+    listaCarrito = listaCarrito.filter((p) => p.id != idProducto);
+    guardarCarrito();
+    mostrarProducto();
+}
+
+function cambiarCantidad(idProducto, valor, input) {
+    const item = buscarEnCarrito(idProducto);
+    if (!item) return;
+    const cantidad = aNumero(valor);
+    if (!Number.isInteger(cantidad) || cantidad < 1) {
+        alertaPersonalizada('warning', 'LA CANTIDAD DEBE SER UN NÚMERO ENTERO MAYOR A 0');
+        if (input) input.value = item.cantidad;
+        return;
+    }
+    if (carritoControlaStock && item.stock !== undefined && cantidad > item.stock) {
+        alertaPersonalizada('warning', 'STOCK NO DISPONIBLE (máximo ' + item.stock + ')');
+        if (input) input.value = item.cantidad;
+        return;
+    }
+    item.cantidad = cantidad;
+    guardarCarrito();
+    actualizarFila(idProducto);
+}
+
+function cambiarPrecio(idProducto, valor, input) {
+    const item = buscarEnCarrito(idProducto);
+    if (!item) return;
+    const precio = aNumero(valor);
+    if (isNaN(precio) || precio <= 0) {
+        alertaPersonalizada('warning', 'EL PRECIO DEBE SER MAYOR A 0');
+        if (input) input.value = (aNumero(item.precio) || 0).toFixed(2);
+        return;
+    }
+    const costo = aNumero(item.costo);
+    if (!carritoUsaPrecioCompra && !isNaN(costo) && precio < costo) {
+        alertaPersonalizada('warning', 'ATENCIÓN: PRECIO POR DEBAJO DEL COSTO (' + formatoMoneda(costo) + ')');
+    }
+    item.precio = redondear2(precio);
+    guardarCarrito();
+    actualizarFila(idProducto);
+}
+
+// ---------------------------------------------------------------------------
+// Búsqueda de productos
+// ---------------------------------------------------------------------------
+async function buscarProducto(valor) {
+    valor = valor.trim();
+    if (valor === '') return;
+    errorBusqueda.textContent = '';
+    const res = await api(base_url + 'productos/buscarPorCodigo/' + encodeURIComponent(valor));
+    inputBuscarCodigo.value = '';
+    inputBuscarCodigo.focus();
+    if (!res) return;
+    if (res.estado) {
+        const d = res.datos;
+        const precio = carritoUsaPrecioCompra ? d.precio_compra : d.precio_venta;
+        agregarProducto(d.id, 1, d.cantidad, precio, d.descripcion, d.precio_compra);
+    } else {
+        errorBusqueda.textContent = 'CODIGO NO EXISTE: ' + valor;
+    }
+}
+
+function configurarAutocompletar(selector, ruta) {
+    if (!document.querySelector(selector)) return;
+    $(selector).autocomplete({
+        delay: 300,
+        source: function (request, response) {
+            $.ajax({
+                url: base_url + ruta,
+                dataType: "json",
+                data: { term: request.term },
+                success: function (data) {
+                    response(data);
+                    errorBusqueda.textContent = data.length > 0 ? '' : 'NO HAY PRODUCTO CON ESE NOMBRE';
+                },
+                error: function () {
+                    response([]);
+                }
+            });
+        },
+        minLength: 2,
+        select: function (event, ui) {
+            const precio = carritoUsaPrecioCompra ? ui.item.precio_compra : ui.item.precio_venta;
+            agregarProducto(ui.item.id, 1, ui.item.stock, precio, ui.item.nombre || ui.item.label, ui.item.precio_compra);
+            this.value = '';
+            this.focus();
+            return false;
+        }
+    });
+}
 
 document.addEventListener('DOMContentLoaded', function () {
-    //comprobar productos en localStorage
-    if (localStorage.getItem(nombreKey) != null) {
-        listaCarrito = JSON.parse(localStorage.getItem(nombreKey));
-    }
+    cargarCarrito();
+
     //mostrar input para la busqueda por nombre
     nombre.addEventListener('click', function () {
         containerCodigo.classList.add('d-none');
         containerNombre.classList.remove('d-none');
-        inputBuscarNombre.value = '';
+        const input = inputBuscarNombre || inputBuscarNombreVentas;
+        input.value = '';
         errorBusqueda.textContent = '';
-        inputBuscarNombre.focus();
+        input.focus();
     })
     //mostrar input para la busqueda por codigo
     barcode.addEventListener('click', function () {
@@ -39,262 +304,39 @@ document.addEventListener('DOMContentLoaded', function () {
         inputBuscarCodigo.focus();
     })
 
-    inputBuscarCodigo.addEventListener('keyup', function (e) {
-        if (e.keyCode === 13) {
+    inputBuscarCodigo.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
             buscarProducto(e.target.value);
         }
-        return;
     })
+    inputBuscarCodigo.focus();
+
     //autocomplete productos
-    $("#buscarProductoNombre").autocomplete({
-        source: function (request, response) {
-            $.ajax({
-                url: base_url + 'productos/buscarPorNombre',
-                dataType: "json",
-                data: {
-                    term: request.term
-                },
-                success: function (data) {
-                    response(data);
-                    if (data.length > 0) {
-                        errorBusqueda.textContent = '';
-                    } else {
-                        errorBusqueda.textContent = 'NO HAY PRODUCTO CON ESE NOMBRE';
-                    }
+    configurarAutocompletar('#buscarProductoNombre', 'productos/buscarPorNombre');
+    configurarAutocompletar('#buscarProductoNombreVentas', 'productos/buscarPorNombreVentas');
+
+    //filtro rango de fechas (tablas que cargan todo en el navegador)
+    if (desde && hasta) {
+        const redibujar = function () {
+            if (tblHistorial) tblHistorial.draw();
+        };
+        desde.addEventListener('change', redibujar);
+        hasta.addEventListener('change', redibujar);
+
+        $.fn.dataTable.ext.search.push(
+            function (settings, data, dataIndex) {
+                const FilterStart = desde.value;
+                const FilterEnd = hasta.value;
+                const fechaFila = (data[0] || '').trim();
+                if (FilterStart == '' || FilterEnd == '') {
+                    return true;
                 }
+                return fechaFila >= FilterStart && fechaFila <= FilterEnd;
             });
-        },
-        minLength: 2,
-        select: function (event, ui) {
-            let precio = nombreKey == 'posCompra' ? ui.item.precio_compra : ui.item.precio_venta;
-            agregarProducto(ui.item.id, 1, ui.item.stock, precio);
-            inputBuscarNombre.value = '';
-            inputBuscarNombre.focus();
-            return false;
-        }
-    });
+    }
 
-    // buscar productos ventas
-    $("#buscarProductoNombreVentas").autocomplete({
-        source: function (request, response) {
-            $.ajax({
-                url: base_url + 'productos/buscarPorNombreVentas',
-                dataType: "json",
-                data: {
-                    term: request.term
-                },
-                success: function (data) {
-                    response(data);
-                    if (data.length > 0) {
-                        errorBusqueda.textContent = '';
-                    } else {
-                        errorBusqueda.textContent = 'NO HAY PRODUCTO CON ESE NOMBRE';
-                    }
-                }
-            });
-        },
-        minLength: 2,
-        select: function (event, ui) {
-            let precio = nombreKey == 'posCompra' ? ui.item.precio_compra : ui.item.precio_venta;
-            agregarProducto(ui.item.id, 1, ui.item.stock, precio);
-            inputBuscarNombreVentas.value = '';
-            inputBuscarNombreVentas.focus();
-            return false;
-        }
-    });
-
-
-    //filtro rango de fechas
-    desde.addEventListener('change', function () {
-        tblHistorial.draw();
-    })
-    hasta.addEventListener('change', function () {
-        tblHistorial.draw();
-    })
-
-    $.fn.dataTable.ext.search.push(
-        function (settings, data, dataIndex) {
-            var FilterStart = desde.value;
-            var FilterEnd = hasta.value;
-            var DataTableStart = data[0].trim();
-            var DataTableEnd = data[0].trim();
-            if (FilterStart == '' || FilterEnd == '') {
-                return true;
-            }
-            if (DataTableStart >= FilterStart && DataTableEnd <= FilterEnd) {
-                return true;
-            } else {
-                return false;
-            }
-
-        });
-
+    // Se dibuja lo guardado y luego se completa con datos frescos del servidor.
+    mostrarProducto();
+    sincronizarCarrito();
 })
-
-function buscarProducto(valor) {
-    const url = base_url + 'productos/buscarPorCodigo/' + valor;
-    //hacer una instancia del objeto XMLHttpRequest 
-    const http = new XMLHttpRequest();
-    //Abrir una Conexion - POST - GET
-    http.open('GET', url, true);
-    //Enviar Datos
-    http.send();
-    //verificar estados
-    http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-            const res = JSON.parse(this.responseText);
-            errorBusqueda.textContent = '';
-            if (res.estado) {
-                let precio = nombreKey == 'posCompra' ? res.datos.precio_compra : res.datos.precio_venta;
-                agregarProducto(res.datos.id, 1, res.datos.cantidad, precio);                
-            }else{
-                errorBusqueda.textContent = 'CODIGO NO EXISTE';
-                //alertaPersonalizada('warning', 'CODIGO NO EXISTE');
-            }
-            inputBuscarCodigo.value = '';
-            inputBuscarCodigo.focus();
-        }
-    }
-}
-
-//agregar productos a localStorage
-function agregarProducto(idProducto, cantidad, stockActual, precio) {
-    if (localStorage.getItem(nombreKey) == null) {
-        listaCarrito = [];
-    } else {
-        if (nombreKey === 'posVenta' || nombreKey === 'posApartados') {
-            let cantidadAgregado = 0;
-            for (let i = 0; i < listaCarrito.length; i++) {
-                if (listaCarrito[i]['id'] == idProducto) {
-                    cantidadAgregado = parseInt(listaCarrito[i]['cantidad']) + parseInt(cantidad);
-                }
-            }
-            if (parseInt(cantidadAgregado) > parseInt(stockActual) || parseInt(stockActual) == 0) {
-                alertaPersonalizada('warning', 'STOCK NO DISPONIBLE');
-                return;
-            }
-        }
-        for (let i = 0; i < listaCarrito.length; i++) {
-            if (listaCarrito[i]['id'] == idProducto) {
-                listaCarrito[i]['cantidad'] = parseInt(listaCarrito[i]['cantidad']) + 1;
-                localStorage.setItem(nombreKey, JSON.stringify(listaCarrito));
-                alertaPersonalizada('success', 'PRODUCTO AGREGADO');
-                mostrarProducto();
-                return;
-            }
-
-        }
-    }
-
-    //si lista carrito no existe
-    if (nombreKey === 'posVenta' || nombreKey === 'posApartados') {
-        if (stockActual <= 0) {
-            alertaPersonalizada('warning', 'STOCK NO DISPONIBLE');
-            return;
-        }
-    }
-    listaCarrito.push({
-        id: idProducto,
-        cantidad: cantidad,
-        precio: precio
-    })
-    localStorage.setItem(nombreKey, JSON.stringify(listaCarrito));
-    alertaPersonalizada('success', 'PRODUCTO AGREGADO');
-    mostrarProducto();
-}
-
-//agregar evento click para eliminar
-function btnEliminarProducto() {
-    let lista = document.querySelectorAll('.btnEliminar');
-    for (let i = 0; i < lista.length; i++) {
-        lista[i].addEventListener('click', function () {
-            let idProducto = lista[i].getAttribute('data-id');
-            console.log(idProducto);
-            eliminarProducto(idProducto);
-        });
-    }
-}
-//eliminar productos del table
-function eliminarProducto(idProducto) {
-    for (let i = 0; i < listaCarrito.length; i++) {
-        if (listaCarrito[i]['id'] == idProducto) {
-            listaCarrito.splice(i, 1);
-        }
-    }
-    localStorage.setItem(nombreKey, JSON.stringify(listaCarrito));
-    alertaPersonalizada('success', 'PRODUCTO ELIMINADO');
-    mostrarProducto();
-}
-
-//agregar eventa change para cambiar la cantidad
-function agregarCantidad() {
-    let lista = document.querySelectorAll('.inputCantidad');
-    for (let i = 0; i < lista.length; i++) {
-        lista[i].addEventListener('change', function () {
-            let idProducto = lista[i].getAttribute('data-id');
-            let cantidad = lista[i].value;
-            cambiarCantidad(idProducto, cantidad);
-        });
-    }
-}
-
-function cambiarCantidad(idProducto, cantidad) {
-    if (nombreKey === 'posVenta' || nombreKey === 'posApartados') {
-        const url = base_url + 'ventas/verificarStock/' + idProducto;
-        //hacer una instancia del objeto XMLHttpRequest 
-        const http = new XMLHttpRequest();
-        //Abrir una Conexion - POST - GET
-        http.open('GET', url, true);
-        //Enviar Datos
-        http.send();
-        //verificar estados
-        http.onreadystatechange = function () {
-            if (this.readyState == 4 && this.status == 200) {
-                const res = JSON.parse(this.responseText);
-                if (res.cantidad >= cantidad) {
-                    for (let i = 0; i < listaCarrito.length; i++) {
-                        if (listaCarrito[i]['id'] == idProducto) {
-                            listaCarrito[i]['cantidad'] = cantidad;
-                        }
-                    }
-                    localStorage.setItem(nombreKey, JSON.stringify(listaCarrito));
-                } else {
-                    alertaPersonalizada('warning', 'STOCK NO DISPONIBLE');
-                }
-                mostrarProducto();
-                return;
-            }
-        }
-    } else {
-        for (let i = 0; i < listaCarrito.length; i++) {
-            if (listaCarrito[i]['id'] == idProducto) {
-                listaCarrito[i]['cantidad'] = cantidad;
-            }
-        }
-        localStorage.setItem(nombreKey, JSON.stringify(listaCarrito));
-        mostrarProducto();
-    }
-
-}
-
-//precio editable - agregar eventa change para cambiar la precio
-function agregarPrecioVenta() {
-    let lista = document.querySelectorAll('.inputPrecio');
-    for (let i = 0; i < lista.length; i++) {
-        lista[i].addEventListener('change', function () {
-            let idProducto = lista[i].getAttribute('data-id');
-            let precio = lista[i].value;
-            cambiarPrecio(idProducto, precio);
-        });
-    }
-}
-
-function cambiarPrecio(idProducto, precio) {
-    for (let i = 0; i < listaCarrito.length; i++) {
-        if (listaCarrito[i]['id'] == idProducto) {
-            listaCarrito[i]['precio'] = precio;
-        }
-    }
-    localStorage.setItem(nombreKey, JSON.stringify(listaCarrito));
-    mostrarProducto();
-}

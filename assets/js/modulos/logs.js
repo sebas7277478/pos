@@ -22,42 +22,14 @@ document.addEventListener('DOMContentLoaded', function(){
         order: [[0, 'asc']],
     });
 
-    btnLimpiar.addEventListener('click', function(){
-        Swal.fire({
-            title: 'Esta seguro de limpiar?',
-            text: "Se eliminarán de forma permanente todo los registros de acceso!",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Si, Eliminar!'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                const url = base_url + 'admin/limpiraDatos';
-                //hacer una instancia del objeto XMLHttpRequest 
-                const http = new XMLHttpRequest();
-                //Abrir una Conexion - POST - GET
-                http.open('GET', url, true);
-                //Enviar Datos
-                http.send();
-                //verificar estados
-                http.onreadystatechange = function () {
-                    if (this.readyState == 4 && this.status == 200) {
-                        const res = JSON.parse(this.responseText);
-                        Swal.fire({
-                            toast: true,
-                            position: 'top-right',
-                            icon: res.type,
-                            title: res.msg,
-                            showConfirmButton: false,
-                            timer: 2000
-                        })
-                        if (res.type == 'success') {
-                            tbl.ajax.reload();
-                        }
-                    }
-                }
-            }
-        })
+    btnLimpiar.addEventListener('click', async function(){
+        const ok = await confirmar('¿Está seguro de limpiar?', 'Se eliminarán de forma permanente todos los registros de acceso.', 'Sí, eliminar');
+        if (!ok) return;
+        const res = await apiPost(base_url + 'admin/limpiraDatos', null, { boton: btnLimpiar });
+        if (!res) return;
+        alertaPersonalizada(res.type, res.msg);
+        if (res.type == 'success') {
+            tbl.ajax.reload();
+        }
     })
 })

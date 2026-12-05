@@ -1,69 +1,36 @@
 const formulario = document.querySelector('#formulario');
 const correo = document.querySelector('#correo');
 const clave = document.querySelector('#clave');
+const btnLogin = formulario.querySelector('button[type="submit"]');
 
 const errorCorreo = document.querySelector('#errorCorreo');
 const errorClave = document.querySelector('#errorClave');
 
 document.addEventListener('DOMContentLoaded', function () {
-    formulario.addEventListener('submit', function (e) {
+    correo.focus();
+    formulario.addEventListener('submit', async function (e) {
         e.preventDefault();
         errorCorreo.textContent = '';
         errorClave.textContent = '';
-        if (correo.value == '') {
+        if (correo.value.trim() == '') {
             errorCorreo.textContent = 'EL CORREO ES REQUERIDO';
-        } else if (clave.value == '') {
+            correo.focus();
+            return;
+        }
+        if (clave.value == '') {
             errorClave.textContent = 'LA CONTRASEÑA ES REQUERIDO';
+            clave.focus();
+            return;
+        }
+        const res = await apiPost(base_url + 'principal/validar', new FormData(this), { boton: btnLogin });
+        if (!res) return;
+        if (res.type == 'success') {
+            // Entra directo: sin esperas artificiales. El botón queda desactivado mientras carga.
+            botonCargando(btnLogin, true);
+            window.location = base_url + 'admin';
         } else {
-            const url = base_url + 'principal/validar';
-            //crear formData
-            const data = new FormData(this);
-            //hacer una instancia del objeto XMLHttpRequest 
-            const http = new XMLHttpRequest();
-            //Abrir una Conexion - POST - GET
-            http.open('POST', url, true);
-            //Enviar Datos
-            http.send(data);
-            //verificar estados
-            http.onreadystatechange = function () {
-                if (this.readyState == 4 && this.status == 200) {
-                    const res = JSON.parse(this.responseText);
-                    Swal.fire({
-                        toast: true,
-                        position: 'top-right',
-                        icon: res.type,
-                        title: res.msg,
-                        showConfirmButton: false,
-                        timer: 3000
-                    })
-                    if (res.type == 'success') {
-                        setTimeout(() => {
-                            let timerInterval
-                            Swal.fire({
-                                title: 'BIENVENIDO',
-                                html: 'Será redireccionado en <b></b> milliseconds.',
-                                timer: 2000,
-                                timerProgressBar: true,
-                                didOpen: () => {
-                                    Swal.showLoading()
-                                    const b = Swal.getHtmlContainer().querySelector('b')
-                                    timerInterval = setInterval(() => {
-                                        b.textContent = Swal.getTimerLeft()
-                                    }, 100)
-                                },
-                                willClose: () => {
-                                    clearInterval(timerInterval)
-                                }
-                            }).then((result) => {
-                                /* Read more about handling dismissals below */
-                                if (result.dismiss === Swal.DismissReason.timer) {
-                                    window.location = base_url + 'admin';
-                                }
-                            })
-                        }, 2000);
-                    }
-                }
-            }
+            alertaPersonalizada(res.type, res.msg);
+            clave.select();
         }
     });
 })

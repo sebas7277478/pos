@@ -108,6 +108,11 @@
     </div>
 </div>
 <!--end switcher-->
+<!-- Variables globales -->
+<script>
+    const base_url = '<?php echo BASE_URL; ?>';
+    const CSRF_TOKEN = '<?php echo CSRF_TOKEN; ?>';
+</script>
 <!-- Bootstrap JS -->
 <script src="<?php echo BASE_URL; ?>assets/js/bootstrap.bundle.min.js"></script>
 <!--plugins-->
@@ -115,22 +120,36 @@
 <script src="<?php echo BASE_URL; ?>assets/plugins/simplebar/js/simplebar.min.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/plugins/metismenu/js/metisMenu.min.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/plugins/perfect-scrollbar/js/perfect-scrollbar.js"></script>
-<script src="<?php echo BASE_URL; ?>assets/plugins/chartjs/js/Chart.min.js"></script>
-<script src="<?php echo BASE_URL; ?>assets/plugins/chartjs/js/Chart.extension.js"></script>
 <!--app JS-->
 <script src="<?php echo BASE_URL; ?>assets/js/app.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/js/all.min.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/DataTables/datatables.min.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/js/botones-perzonalizados.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/js/sweetalert2.all.min.js"></script>
-<script src="<?php echo BASE_URL; ?>assets/js/ckeditor.js"></script>
+<script src="<?php echo BASE_URL; ?>assets/js/api.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/js/funciones.js"></script>
+<?php
+// Librerías pesadas: solo en las páginas que las usan (antes se cargaban ~1.7 MB en todas).
+$scriptPagina = $data['script'] ?? '';
+$usaEditor = in_array($scriptPagina, array('admin.js', 'cajas.js', 'clientes.js', 'proveedor.js'), true);
+$usaGraficas = in_array($scriptPagina, array('cajas.js', 'index.js'), true);
+$usaCalendario = ($scriptPagina === 'apartados.js');
+$usaAutocompletar = !empty($data['busqueda']) || in_array($scriptPagina, array('apartados.js', 'compras.js', 'cotizaciones.js', 'creditos.js', 'inventarios.js', 'ventas.js'), true);
+?>
+<?php if ($usaGraficas) { ?>
+<script src="<?php echo BASE_URL; ?>assets/plugins/chartjs/js/Chart.min.js"></script>
+<script src="<?php echo BASE_URL; ?>assets/plugins/chartjs/js/Chart.extension.js"></script>
+<?php } ?>
+<?php if ($usaEditor) { ?>
+<script src="<?php echo BASE_URL; ?>assets/js/ckeditor.js"></script>
+<?php } ?>
+<?php if ($usaAutocompletar) { ?>
 <script src="<?php echo BASE_URL; ?>assets/js/jquery-ui.min.js"></script>
+<?php } ?>
+<?php if ($usaCalendario) { ?>
 <script src="<?php echo BASE_URL; ?>assets/plugins/fullcalendar/js/main.min.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/js/es.js"></script>
-<script>
-    const base_url = '<?php echo BASE_URL; ?>';
-</script>
+<?php } ?>
 <?php if (!empty($data['busqueda'])) { ?>
     <script>
         const nombreKey = '<?php echo $data['carrito']; ?>';

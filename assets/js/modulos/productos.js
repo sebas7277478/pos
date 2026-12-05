@@ -25,9 +25,13 @@ const errorCategoria = document.querySelector('#errorCategoria');
 document.addEventListener('DOMContentLoaded', function () {
     //cargar datos con el plugin datatables
     tblProductos = $('#tblProductos').DataTable({
+        // Paginado y búsqueda en el servidor (para catálogos grandes).
+        processing: true,
+        serverSide: true,
+        searchDelay: 400,
         ajax: {
             url: base_url + 'productos/listar',
-            dataSrc: ''
+            type: 'POST'
         },
         columns: [
             { data: 'codigo' },
@@ -38,8 +42,8 @@ document.addEventListener('DOMContentLoaded', function () {
             { data: 'medida' },
             { data: 'categoria' },
             { data: 'vencimiento' }, 
-            { data: 'imagen' },
-            { data: 'acciones' }
+            { data: 'imagen', orderable: false, searchable: false },
+            { data: 'acciones', orderable: false, searchable: false }
         ],
         language: {
             url: base_url + 'assets/js/espanol.json'
@@ -90,8 +94,9 @@ document.addEventListener('DOMContentLoaded', function () {
             errorCategoria.textContent = 'SELECCIONA LA CATEGORIA';
         } else {
             const url = base_url + 'productos/registrar';
-            insertarRegistros(url, this, tblProductos, btnAccion, false);
-            limpiarCampos()
+            insertarRegistros(url, this, tblProductos, btnAccion, false).then((res) => {
+                if (res && res.type == 'success') limpiarCampos();
+            });
         }
     })
 })
@@ -107,34 +112,23 @@ function eliminarProducto(idProducto) {
     eliminarRegistros(url, tblProductos);
 }
 
-function editarProducto(idProducto) {
+async function editarProducto(idProducto) {
     limpiarCampos();
-    const url = base_url + 'productos/editar/' + idProducto;
-    //hacer una instancia del objeto XMLHttpRequest 
-    const http = new XMLHttpRequest();
-    //Abrir una Conexion - POST - GET
-    http.open('GET', url, true);
-    //Enviar Datos
-    http.send();
-    //verificar estados
-    http.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-            const res = JSON.parse(this.responseText);
-            id.value = res.id;
-            codigo.value = res.codigo;
-            nombre.value = res.descripcion;
-            precio_compra.value = res.precio_compra;
-            precio_venta.value = res.precio_venta;
-            id_medida.value = res.id_medida;
-            id_categoria.value = res.id_categoria;
-            foto_actual.value = res.foto;
-            vencimiento.value = res.vencimiento;
-            containerPreview.innerHTML = `<img class="img-thumbnail" src="${base_url + res.foto}" width="200">
-            <button class="btn btn-danger" type="button" onclick="deleteImg()"><i class="fas fa-trash"></i></button>`;
-            btnAccion.textContent = 'Actualizar';
-            firstTab.show()
-        }
-    }
+    const res = await api(base_url + 'productos/editar/' + idProducto);
+    if (!res) return;
+    id.value = res.id;
+    codigo.value = res.codigo;
+    nombre.value = res.descripcion;
+    precio_compra.value = res.precio_compra;
+    precio_venta.value = res.precio_venta;
+    id_medida.value = res.id_medida;
+    id_categoria.value = res.id_categoria;
+    foto_actual.value = res.foto;
+    vencimiento.value = res.vencimiento;
+    containerPreview.innerHTML = `<img class="img-thumbnail" src="${escaparHtml(base_url + res.foto)}" width="200">
+    <button class="btn btn-danger" type="button" onclick="deleteImg()"><i class="fas fa-trash"></i></button>`;
+    btnAccion.textContent = 'Actualizar';
+    firstTab.show()
 }
 
 function limpiarCampos() {
