@@ -278,25 +278,10 @@ function cambiarPrecio(idProducto, valor, input) {
 // ---------------------------------------------------------------------------
 // Búsqueda de productos
 // ---------------------------------------------------------------------------
-/**
- * Busca por código y agrega al carrito. Acepta "cantidad*código" (ej. 3*7751234) para
- * agregar varias unidades de una vez: se escribe "3*" y luego se escanea.
- */
 async function buscarProducto(valor) {
     valor = valor.trim();
     if (valor === '') return;
     errorBusqueda.textContent = '';
-    let cantidad = 1;
-    const conCantidad = valor.match(/^(\d{1,5})\s*\*\s*(.+)$/);
-    if (conCantidad) {
-        cantidad = parseInt(conCantidad[1], 10);
-        valor = conCantidad[2].trim();
-        if (cantidad < 1) {
-            errorBusqueda.textContent = 'LA CANTIDAD DEBE SER MAYOR A 0';
-            inputBuscarCodigo.select();
-            return;
-        }
-    }
     const res = await api(base_url + 'productos/buscarPorCodigo/' + encodeURIComponent(valor));
     inputBuscarCodigo.value = '';
     inputBuscarCodigo.focus();
@@ -304,7 +289,7 @@ async function buscarProducto(valor) {
     if (res.estado) {
         const d = res.datos;
         const precio = carritoUsaPrecioCompra ? d.precio_compra : d.precio_venta;
-        agregarProducto(d.id, cantidad, d.cantidad, precio, d.descripcion, d.precio_compra);
+        agregarProducto(d.id, 1, d.cantidad, precio, d.descripcion, d.precio_compra);
     } else {
         errorBusqueda.textContent = 'CODIGO NO EXISTE: ' + valor;
     }

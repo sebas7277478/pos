@@ -54,7 +54,7 @@
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                     <span class="text-danger fw-bold" id="errorBusqueda"></span>
                     <small class="text-muted ms-auto" id="ayudaAtajos">
-                        <kbd>F3</kbd> Código · <kbd>F4</kbd> Nombre · <kbd>3*</kbd>código = 3 unidades ·
+                        <kbd>F3</kbd> Código · <kbd>F4</kbd> Nombre ·
                         <kbd>F9</kbd> Cliente · <kbd>F8</kbd> Pagar con · <kbd>F2</kbd> Cobrar
                     </small>
                     <button class="btn btn-outline-danger btn-sm" type="button" id="btnVaciarCarrito" title="Quitar todos los productos">
