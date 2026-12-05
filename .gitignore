@@ -1,0 +1,12 @@
+# Configuración real del servidor (claves): nunca al repositorio
+config/Config.local.php
+
+# Respaldos y volcados de la base de datos
+*.sql.gz
+respaldo*.sql
+/*.sql
+
+# Registros y temporales
+*.log
+.DS_Store
+Thumbs.db
