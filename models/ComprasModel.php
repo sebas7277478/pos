@@ -34,11 +34,6 @@ class ComprasModel extends Operaciones
         return $this->select($sql, [$id]);
     }
 
-    /**
-     * Abono a un credito de compra (pago a proveedor). Todo en una transaccion:
-     * caja abierta bloqueada, credito bloqueado, no se puede pagar mas de lo que se
-     * debe ni mas de lo que hay en la caja.
-     */
     public function registrarAbonoComprasSeguro($monto, $fecha, $idCreditoCompra, $id_usuario)
     {
         return $this->transaccion(function () use ($monto, $fecha, $idCreditoCompra, $id_usuario) {
@@ -86,11 +81,6 @@ class ComprasModel extends Operaciones
         $array = array($estado, $idCreditoCompra);
         return $this->save($sql, $array);
     }
-    // --- Registrar compra completa con transacción ---
-    /**
-     * $items: carrito [{id, cantidad}]. Los precios y nombres se leen de la base de datos.
-     * Devuelve el id de la compra o lanza NegocioException / PDOException.
-     */
     public function registrarCompraCompleta($items, $fecha, $hora, $metodo, $serie, $idproveedor, $idusuario)
     {
         return $this->transaccion(function () use ($items, $fecha, $hora, $metodo, $serie, $idproveedor, $idusuario) {
@@ -100,7 +90,7 @@ class ComprasModel extends Operaciones
                 throw new NegocioException('METODO DE PAGO NO VALIDO');
             }
 
-            $lista = self::normalizarCarrito($items);   // ordenado por id
+            $lista = self::normalizarCarrito($items);
             $productos = [];
             $total = 0;
             foreach ($lista as $idProducto => $item) {
@@ -117,7 +107,6 @@ class ComprasModel extends Operaciones
                 $total += $prod['precio_compra'] * $item['cantidad'];
             }
 
-            // Compra al contado: el dinero sale de la caja, con la caja bloqueada
             if ($metodo === 'CONTADO') {
                 $t = $this->getTotalesCaja($caja['id']);
                 if ($t['saldo'] + 0.0001 < $total) {
@@ -145,7 +134,6 @@ class ComprasModel extends Operaciones
         });
     }
 
-    // --- Anular compra completa: devolver stock y registrar movimientos dentro de transacción ---
     public function anularCompraCompleta($idCompra, $idUsuario)
     {
         return $this->transaccion(function () use ($idCompra, $idUsuario) {
@@ -153,7 +141,6 @@ class ComprasModel extends Operaciones
             if (empty($compra)) {
                 throw new NegocioException('COMPRA NO ENCONTRADA');
             }
-            // Orden de bloqueo: caja de la compra -> compra -> credito -> productos
             if (!empty($compra['id_caja'])) {
                 $cajaCompra = $this->getCajaPorId($compra['id_caja'], true);
             }
@@ -163,8 +150,6 @@ class ComprasModel extends Operaciones
             }
 
             if ($compra['metodo'] === 'CONTADO') {
-                // El egreso solo desaparece si la caja sigue abierta; si ya se cerro, la caja
-                // cerrada no se puede modificar.
                 if (empty($cajaCompra) || (int) $cajaCompra['estado'] !== 1) {
                     throw new NegocioException('NO SE PUEDE ANULAR: LA COMPRA PERTENECE A UNA CAJA YA CERRADA');
                 }
@@ -184,7 +169,6 @@ class ComprasModel extends Operaciones
                 throw new NegocioException('LA COMPRA YA ESTA ANULADA');
             }
 
-            // Sacar de stock lo que entro. Si ya se vendio parte, NO se inventa stock: se rechaza.
             $productos = json_decode($compra['productos'], true);
             if (is_array($productos)) {
                 $agrupado = [];

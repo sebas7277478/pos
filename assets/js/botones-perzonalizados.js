@@ -2,13 +2,10 @@ const dom = "<'row'<'col-sm-4'l><'col-sm-4 text-center'B><'col-sm-4'f>>" +
 "<'row'<'col-sm-12'tr>>" +
 "<'row'<'col-sm-5'i><'col-sm-7'p>>";
 const buttons = [{
-                //Botón para Excel
                 extend: 'excelHtml5',
                 footer: true, 
-                //Aquí es donde generas el botón personalizado
                 text: '<span class="badge bg-success"><i class="fas fa-file-excel"></i></span>'
             },
-            //Botón para PDF
             {
                 extend: 'pdfHtml5',
                 download: 'open',
@@ -18,7 +15,6 @@ const buttons = [{
                     columns: [0, ':visible']
                 }
             },
-            //Botón para copiar
             {
                 extend: 'copyHtml5',
                 footer: true,
@@ -27,13 +23,11 @@ const buttons = [{
                     columns: [0, ':visible']
                 }
             },
-            //Botón para print
             {
                 extend: 'print',
                 footer: true,
                 text: '<span class="badge bg-dark"><i class="fas fa-print"></i></span>'
             },
-            //Botón para cvs
             {
                 extend: 'csvHtml5',
                 footer: true,

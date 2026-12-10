@@ -201,7 +201,6 @@ class Proveedor extends Controller
         die();
     }
 
-    //buscar proveedores para la compra
     public function buscar()
     {
         $array = array();

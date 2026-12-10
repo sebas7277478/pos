@@ -10,7 +10,6 @@ const errorNombre = document.querySelector('#errorNombre');
 let listaCheck = document.querySelectorAll('.listaCheck');
 
 document.addEventListener('DOMContentLoaded', function () {
-    //cargar datos con el plugin datatables
     tblRoles = $('#tblRoles').DataTable({
         ajax: {
             url: base_url + 'roles/listar',
@@ -39,7 +38,6 @@ document.addEventListener('DOMContentLoaded', function () {
         formulario.reset();
         nombre.focus();
     })
-    //enviar datos
     formulario.addEventListener('submit', function (e) {
         e.preventDefault();
         errorNombre.textContent = '';
@@ -65,7 +63,6 @@ async function editarRol(idRol) {
     for (let i = 0; i < listaCheck.length; i++) {
         listaCheck[i].removeAttribute('checked');
         let result = arreglo.includes(listaCheck[i].value);
-        //let result = arreglo.filter(element => element == listaCheck[i].value);
         if (result) {
             listaCheck[i].setAttribute('checked', 'checked');
         }           

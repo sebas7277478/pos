@@ -16,7 +16,6 @@ const errorCorreo = document.querySelector('#errorCorreo');
 const errorDireccion = document.querySelector('#errorDireccion');
 
 document.addEventListener('DOMContentLoaded', function () {
-    //Inicializar un Editor
     ClassicEditor
         .create(document.querySelector('#mensaje'), {
             toolbar: {
@@ -36,7 +35,6 @@ document.addEventListener('DOMContentLoaded', function () {
             console.error(error);
         });
 
-        //vista Previa
     foto.addEventListener('change', function(e){
         if (e.target.files[0].type == 'image/png') {
             const url = e.target.files[0];
@@ -49,7 +47,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     })
     
-    //actualizar datos
     formulario.addEventListener('submit', function (e) {
         e.preventDefault();
         errorRuc.textContent = '';

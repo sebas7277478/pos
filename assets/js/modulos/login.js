@@ -25,7 +25,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const res = await apiPost(base_url + 'principal/validar', new FormData(this), { boton: btnLogin });
         if (!res) return;
         if (res.type == 'success') {
-            // Entra directo: sin esperas artificiales. El botón queda desactivado mientras carga.
             botonCargando(btnLogin, true);
             window.location = base_url + 'admin';
         } else {

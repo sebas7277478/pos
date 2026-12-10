@@ -1,6 +1,5 @@
 let tblClientes;
 document.addEventListener('DOMContentLoaded', function(){
-    //cargar datos con el plugin datatables
     tblClientes = $('#tblClientes').DataTable({
         ajax: {
             url: base_url + 'clientes/listarInactivos',

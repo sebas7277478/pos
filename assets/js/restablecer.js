@@ -4,7 +4,7 @@ const confirmar_clave = document.querySelector('#confirmar_clave');
 const token = document.querySelector('#token');
 
 document.addEventListener('DOMContentLoaded', function () {
-    if (!btnAccion) return; // enlace no válido: la página solo muestra el aviso
+    if (!btnAccion) return;
     btnAccion.addEventListener('click', function () {
         if (nueva_clave.value == '' || confirmar_clave.value == '') {
             Swal.fire({

@@ -37,7 +37,6 @@ class Productos extends Controller
             exit;
         }
         header('Content-Type: application/json; charset=utf-8');
-        // Paginado en el servidor: con miles de productos la página ya no se traba.
         $respuesta = $this->model->paginarDataTables(
             "p.id, p.codigo, p.descripcion, p.precio_compra, p.precio_venta, p.cantidad, p.vencimiento, p.foto, m.medida, c.categoria",
             "FROM productos p INNER JOIN medidas m ON p.id_medida = m.id INNER JOIN categorias c ON p.id_categoria = c.id WHERE p.estado = 1",
@@ -80,7 +79,6 @@ class Productos extends Controller
         $precio_compra = strClean($_POST['precio_compra']);
         $precio_venta = strClean($_POST['precio_venta']);
         $vencimiento = strClean($_POST['vencimiento'] ?? '');
-        // Vencimiento opcional: vacío = el producto no vence (se guarda NULL).
         if ($vencimiento === '') {
             $vencimiento = null;
         } else {
@@ -94,16 +92,14 @@ class Productos extends Controller
         $id_categoria = strClean($_POST['id_categoria']);
         $id = strClean($_POST['id']);
 
-        // Carpeta en minúsculas: en Linux "Assets" y "assets" son carpetas distintas.
         $carpeta = 'assets/images/productos/';
-        $imgNombre = null; // ruta relativa de la foto nueva, como se guarda en la base
+        $imgNombre = null;
         if (seSubioArchivo('foto')) {
             $errorImagen = errorImagenSubida($_FILES['foto']);
             if ($errorImagen !== '') {
                 echo json_encode(["msg" => $errorImagen, "type" => "warning"], JSON_UNESCAPED_UNICODE);
                 die();
             }
-            // Sufijo aleatorio: dos productos guardados en el mismo segundo no comparten foto.
             $imgNombre = $carpeta . date("YmdHis") . '_' . bin2hex(random_bytes(3)) . ".jpg";
         }
         $guardarFoto = function () use ($imgNombre, $carpeta) {
@@ -114,15 +110,12 @@ class Productos extends Controller
                 unlink($imgNombre);
             }
         };
-        // La foto guardada se identifica solo por su nombre dentro de la carpeta (nunca una ruta
-        // armada con datos externos) y la imagen por defecto no se borra.
         $rutaFotoGuardada = function ($foto) use ($carpeta) {
             $nombreArchivo = basename((string) $foto);
             return ($nombreArchivo === '' || $nombreArchivo === 'default.png') ? '' : $carpeta . $nombreArchivo;
         };
 
         if ($id == "") {
-            // Validar si el código ya existe
             $existe = $this->model->getValidar("codigo", $codigo, "registrar", 0);
             if (!empty($existe)) {
                 $res = ["msg" => "EL CÓDIGO YA EXISTE", "type" => "warning"];
@@ -138,19 +131,16 @@ class Productos extends Controller
                 }
             }
         } else {
-            // Editar producto
             $producto = $this->model->editar($id);
             if (empty($producto)) {
                 $res = ["msg" => "EL PRODUCTO NO EXISTE", "type" => "warning"];
             } elseif (!$guardarFoto()) {
                 $res = ["msg" => "NO SE PUDO GUARDAR LA IMAGEN", "type" => "error"];
             } else {
-                // Sin foto nueva: se mantiene la anterior, salvo que la hayan quitado en el formulario.
                 $quitoFoto = isset($_POST['foto_actual']) && $_POST['foto_actual'] === '';
                 $fotoFinal = $imgNombre ?: ($quitoFoto ? null : $producto['foto']);
                 $res = $this->model->actualizar($codigo, $nombre, $precio_compra, $precio_venta, $vencimiento, $id_medida, $id_categoria, $fotoFinal, $id);
                 if ($res == 1) {
-                    // Solo borra la foto vieja si la actualización fue exitosa y la foto cambió.
                     $vieja = $rutaFotoGuardada($producto['foto']);
                     if ($fotoFinal !== $producto['foto'] && $vieja && is_file($vieja)) {
                         unlink($vieja);
@@ -234,7 +224,6 @@ class Productos extends Controller
         die();
     }
 
-    //buscar Productos por codigo
     public function buscarPorCodigo($valor)
     {
         $array = array('estado' => false, 'datos' => '');
@@ -246,7 +235,6 @@ class Productos extends Controller
         echo json_encode($array, JSON_UNESCAPED_UNICODE);
         die();
     }
-    //buscar Productos por nombre
     public function buscarPorNombre()
     {
         $array = array();
@@ -283,7 +271,6 @@ class Productos extends Controller
         die();
     }
 
-    //mostrar productos desde localStorage
     public function mostrarDatos()
     {
         $json = file_get_contents('php://input');
@@ -298,14 +285,13 @@ class Productos extends Controller
                 }
                 $result = $this->model->editar($producto['id']);
                 if (empty($result)) {
-                    continue; // el producto ya no existe
+                    continue;
                 }
                 $data['id'] = $result['id'];
                 $data['nombre'] = $result['descripcion'];
                 $data['stock'] = $result['cantidad'];
                 $data['costo'] = $result['precio_compra'];
                 $data['precio_actual'] = $result['precio_venta'];
-                // Un precio no numérico guardado en el navegador no debe romper la respuesta.
                 $precio = (isset($producto['precio']) && is_numeric($producto['precio'])) ? (float) $producto['precio'] : 0;
                 $data['precio_compra'] = number_format($precio, 2, '.', '');
                 $data['precio_venta'] = number_format($precio, 2, '.', '');
@@ -367,7 +353,6 @@ class Productos extends Controller
             $fila++;
         }
 
-        //Generar archivo Excel
         header('Content-Type: application/vnd.ms-excel');
         header('Content-Disposition: attachment;filename="productos.xlsx"');
         $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
@@ -391,16 +376,13 @@ class Productos extends Controller
 
         $dompdf->setPaper('A4', 'vertical');
 
-        // Render the HTML as PDF
         $dompdf->render();
 
-        // Output the generated PDF to Browser
         $dompdf->stream('reporte.pdf', array('Attachment' => false));
     }
 
     public function generarBarcode()
     {
-        //$redColor = [255, 0, 0];
         $data['productos'] = $this->model->getProductos(1);
         $generator = new Picqer\Barcode\BarcodeGeneratorPNG();
         $ruta = 'assets/images/barcode/';
@@ -420,10 +402,8 @@ class Productos extends Controller
 
         $dompdf->setPaper('A4', 'vertical');
 
-        // Render the HTML as PDF
         $dompdf->render();
 
-        // Output the generated PDF to Browser
         $dompdf->stream('reporte.pdf', array('Attachment' => false));
     }
 }

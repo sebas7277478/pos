@@ -40,10 +40,6 @@ class CreditosModel extends Operaciones
         return $this->selectAll($sql, ["%$valor%", self::ESTADO_PENDIENTE]);
     }
 
-    /**
-     * Abono a UN credito. Requiere caja abierta del que cobra: el abono entra en SU caja.
-     * El credito queda bloqueado, asi dos abonos simultaneos no pueden pasarse de la deuda.
-     */
     public function registrarAbono($monto, $idCredito, $id_usuario)
     {
         return $this->transaccion(function () use ($monto, $idCredito, $id_usuario) {
@@ -94,7 +90,6 @@ class CreditosModel extends Operaciones
 
     public function getResumenDeudaCliente($idCliente)
     {
-        // Deuda restante actual (solo créditos pendientes)
         $sql = "SELECT 
             COALESCE(SUM(c.monto - COALESCE((
                 SELECT SUM(a.abono) 
@@ -108,7 +103,6 @@ class CreditosModel extends Operaciones
 
         $data = $this->select($sql, [$idCliente]);
 
-        // Obtener el último abono realizado
         $ultimoAbono = $this->getUltimoAbonoCliente($idCliente);
 
         return [
@@ -183,17 +177,11 @@ class CreditosModel extends Operaciones
         return $this->selectAll($sql, [$idCliente, self::ESTADO_PENDIENTE]);
     }
 
-    /**
-     * Abono "global": reparte $monto entre los creditos pendientes del cliente (del mas
-     * antiguo al mas nuevo). Todo en una transaccion, con la caja del cajero y los creditos
-     * bloqueados; rechaza montos mayores a la deuda total.
-     */
     public function registrarAbonosGlobalmente($idCliente, $monto, $id_usuario)
     {
         return $this->transaccion(function () use ($idCliente, $monto, $id_usuario) {
             $caja = $this->exigirCajaAbierta($id_usuario, 'NO PUEDES COBRAR: TU CAJA ESTA CERRADA');
 
-            // ids pendientes del cliente (sin bloquear) y luego se bloquean solo los creditos, en orden
             $ids = array_column($this->selectAll(
                 "SELECT cr.id FROM creditos cr INNER JOIN ventas v ON cr.id_venta = v.id WHERE v.id_cliente = ? AND cr.estado = ? ORDER BY cr.id",
                 [$idCliente, self::ESTADO_PENDIENTE]

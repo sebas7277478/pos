@@ -16,7 +16,6 @@ class MedidasModel extends Query{
     }
     public function getValidar($campo, $valor, $accion, $id)
     {
-        // $campo es siempre un nombre de columna fijo del controlador; se valida igual por seguridad.
         if (!preg_match('/^[a-z_]+$/', $campo)) {
             throw new InvalidArgumentException('Campo no válido');
         }

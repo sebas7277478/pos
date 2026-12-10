@@ -59,14 +59,12 @@
                     </label>
                 </div>
 
-                <!-- input para buscar codigo -->
                 <div class="input-group mb-2" id="containerCodigo">
                     <span class="input-group-text"><i class="fas fa-search"></i></span>
                     <input class="form-control" type="text" id="buscarProductoCodigo" placeholder="Ingrese Barcode - Enter" autocomplete="off">
                     <span class="input-group-text"><button class="btn btn-danger" type="button"><i class="fas fa-file-pdf"></i></button></span>
                 </div>
 
-                <!-- input para buscar nombre -->
                 <div class="input-group d-none mb-2" id="containerNombre">
                     <span class="input-group-text"><i class="fas fa-search"></i></span>
                     <input class="form-control" type="text" id="buscarProductoNombre" placeholder="Buscar Producto" autocomplete="off">
@@ -111,13 +109,11 @@
                     </label>
                 </div>
 
-                <!-- input para buscar codigo -->
                 <div class="input-group mb-2" id="containerCodigoAjuste">
                     <span class="input-group-text"><i class="fas fa-search"></i></span>
                     <input class="form-control" type="text" id="buscarCodigoAjuste" placeholder="Ingrese Barcode - Enter" autocomplete="off">
                 </div>
 
-                <!-- input para buscar nombre -->
                 <div class="input-group d-none mb-2" id="containerNombreAjuste">
                     <span class="input-group-text"><i class="fas fa-search"></i></span>
                     <input class="form-control" type="text" id="buscarNombreAjuste" placeholder="Buscar Producto" autocomplete="off">

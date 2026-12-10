@@ -39,13 +39,11 @@
                     </div>
                 </div>
 
-                <!-- input para buscar codigo -->
                 <div class="input-group mb-2" id="containerCodigo">
                     <span class="input-group-text"><i class="fas fa-search"></i></span>
                     <input class="form-control" type="text" id="buscarProductoCodigo" placeholder="Ingrese Barcode - Enter" autocomplete="off">
                 </div>
 
-                <!-- input para buscar nombre -->
                 <div class="input-group d-none mb-2" id="containerNombre">
                     <span class="input-group-text"><i class="fas fa-search"></i></span>
                     <input class="form-control" type="text" id="buscarProductoNombreVentas" placeholder="Buscar Producto" autocomplete="off">
@@ -61,8 +59,6 @@
                         <i class="fas fa-trash"></i> Vaciar
                     </button>
                 </div>
-
-                <!-- table productos -->
 
                 <div class="table-responsive">
                     <table class="table table-bordered table-striped table-hover align-middle" id="tblNuevaVenta" style="width: 100%;">
@@ -111,7 +107,6 @@
                             <span class="input-group-text"><i class="fas fa-dollar-sign"></i></span>
                             <input class="form-control" type="text" inputmode="decimal" id="pagar_con" placeholder="0.00" autocomplete="off">
                         </div>
-                        <!-- Pago rápido: "Exacto" y billetes cercanos al total (se calculan en ventas.js) -->
                         <div class="d-flex flex-wrap gap-1 mb-2" id="pagoRapido" aria-label="Pago rápido"></div>
                         <label>Cambio</label>
                         <div class="input-group mb-2">
@@ -177,14 +172,12 @@
 
                 <?php if ($_SESSION['rol'] === 1): ?>
                     <div class="d-flex justify-content-between align-items-end mb-3 flex-wrap gap-3 mt-3">
-                        <!-- Título -->
                         <div>
                             <h4 class="mb-0 fw-bold text-primary">
                                 <i class="fas fa-chart-line me-2"></i>Balance Ventas
                             </h4>
                         </div>
 
-                        <!-- Filtros de fecha -->
                         <div class="d-flex gap-2 flex-wrap">
                             <div class="form-group">
                                 <label for="desde">Desde</label>
@@ -197,7 +190,6 @@
                             </div>
                         </div>
 
-                        <!-- Botón exportar -->
                         <div>
                             <button class="btn btn-success" id="btnExcel">
                                 <i class="fas fa-file-excel"></i> Exportar Excel

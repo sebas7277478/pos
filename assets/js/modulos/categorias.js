@@ -6,7 +6,6 @@ const errorNombre = document.querySelector('#errorNombre');
 const btnAccion = document.querySelector('#btnAccion');
 const btnNuevo = document.querySelector('#btnNuevo');
 document.addEventListener('DOMContentLoaded', function(){
-    //cargar datos con el plugin datatables
     tblCategorias = $('#tblCategorias').DataTable({
         ajax: {
             url: base_url + 'categorias/listar',
@@ -31,7 +30,6 @@ document.addEventListener('DOMContentLoaded', function(){
         btnAccion.textContent = 'Registrar';
         formulario.reset();
     })
-    //registrar categorias
     formulario.addEventListener('submit', function(e){
         e.preventDefault();
         errorNombre.textContent = '';

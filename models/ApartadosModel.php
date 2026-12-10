@@ -24,10 +24,6 @@ class ApartadosModel extends Operaciones
         return $this->selectAll($sql);
     }
 
-    /**
-     * Crea el apartado: el stock se descuenta de forma atomica y el abono inicial
-     * entra en la caja ABIERTA de quien lo recibe. Todo o nada.
-     */
     public function registrarApartadoCompleto($items, $fecha_apartado, $fecha_retiro, $abono, $color, $idCliente, $id_usuario)
     {
         return $this->transaccion(function () use ($items, $fecha_apartado, $fecha_retiro, $abono, $color, $idCliente, $id_usuario) {
@@ -67,11 +63,6 @@ class ApartadosModel extends Operaciones
         });
     }
 
-    /**
-     * Entrega el apartado: el saldo pendiente se cobra AHORA, en la caja abierta de quien
-     * entrega (no en la caja vieja donde se hizo el abono inicial). Solo se puede entregar
-     * una vez.
-     */
     public function procesarEntrega($idApartado, $id_usuario)
     {
         return $this->transaccion(function () use ($idApartado, $id_usuario) {

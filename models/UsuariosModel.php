@@ -22,7 +22,6 @@ class UsuariosModel extends Query{
     }
     public function getValidar($campo, $valor, $accion, $id)
     {
-        // $campo es siempre un nombre de columna fijo del controlador; se valida igual por seguridad.
         if (!preg_match('/^[a-z_]+$/', $campo)) {
             throw new InvalidArgumentException('Campo no válido');
         }
@@ -60,7 +59,6 @@ class UsuariosModel extends Query{
         return $this->save($sql, $array);
     }
 
-    //registrar log
     public function registrarAcceso($evento, $ip, $detalle)
     {
         $sql = "INSERT INTO acceso (evento, ip, detalle) VALUES (?,?,?)";

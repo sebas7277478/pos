@@ -1,12 +1,3 @@
-/**
- * busqueda.js - Búsqueda de productos y carrito (ventas, compras, cotizaciones, apartados).
- *
- * El carrito vive en localStorage (no se pierde al recargar) y se calcula en el navegador:
- * agregar, cambiar cantidad o precio NO hace peticiones al servidor. El servidor vuelve a
- * validar stock y precios al cobrar (la venta se rechaza si ya no hay stock).
- *
- * Cada módulo define mostrarProducto() con renderCarrito(...) y, si quiere, alCambiarCarrito(total).
- */
 const inputBuscarCodigo = document.querySelector('#buscarProductoCodigo');
 const inputBuscarNombre = document.querySelector('#buscarProductoNombre');
 const inputBuscarNombreVentas = document.querySelector('#buscarProductoNombreVentas');
@@ -20,31 +11,18 @@ const errorBusqueda = document.querySelector('#errorBusqueda');
 const btnAccion = document.querySelector('#btnAccion');
 const totalPagar = document.querySelector('#totalPagar');
 
-//para filtro por rango de fechas
 const desde = document.querySelector('#desde');
 const hasta = document.querySelector('#hasta');
 
-// En ventas y apartados se controla el stock; en compras se usa el precio de compra.
 const carritoControlaStock = nombreKey === 'posVenta' || nombreKey === 'posApartados';
 const carritoUsaPrecioCompra = nombreKey === 'posCompra';
 
 let listaCarrito = [], tblHistorial;
 
-// ---------------------------------------------------------------------------
-// Utilidades numéricas
-// ---------------------------------------------------------------------------
 function totalCarrito() {
     return redondear2(listaCarrito.reduce((t, p) => t + (aNumero(p.precio) || 0) * (parseInt(p.cantidad) || 0), 0));
 }
 
-// ---------------------------------------------------------------------------
-// Persistencia
-// ---------------------------------------------------------------------------
-/**
- * Lee el carrito guardado y descarta lo que no sirva (JSON dañado, elementos vacíos,
- * filas sin id, cantidades o precios no numéricos). Un dato malo guardado en el
- * navegador ya no puede bloquear la pantalla de venta.
- */
 function cargarCarrito() {
     let guardado = [];
     try {
@@ -62,11 +40,10 @@ function cargarCarrito() {
         const precio = aNumero(p.precio);
         const item = Object.assign({}, p, {
             cantidad: Number.isInteger(cantidad) && cantidad > 0 ? cantidad : 1,
-            // Precio inválido: se marca y se toma el del producto al sincronizar.
             precio: !isNaN(precio) && precio > 0 ? precio : undefined,
         });
         if (vistos[clave]) {
-            vistos[clave].cantidad += item.cantidad; // el mismo producto dos veces: se suma
+            vistos[clave].cantidad += item.cantidad;
         } else {
             vistos[clave] = item;
             listaCarrito.push(item);
@@ -82,7 +59,6 @@ function guardarCarrito() {
             localStorage.removeItem(nombreKey);
         }
     } catch (e) {
-        // Almacenamiento lleno o bloqueado (modo privado): el carrito sigue funcionando en memoria.
         console.warn('No se pudo guardar el carrito en el navegador', e);
     }
 }
@@ -95,16 +71,11 @@ function buscarEnCarrito(idProducto) {
     return listaCarrito.find((p) => p.id == idProducto);
 }
 
-/**
- * Al abrir la página se completan nombre/stock de lo que ya estaba en el carrito
- * (una sola petición) y se avisa si algún producto ya no tiene stock suficiente.
- */
 async function sincronizarCarrito() {
     if (!listaCarrito.length) return;
     const res = await apiPost(base_url + 'productos/mostrarDatos', listaCarrito, { silencioso: true });
     if (!res || !Array.isArray(res.productos)) return;
     const avisos = [];
-    // Productos que ya no existen en la base: se quitan del carrito.
     const existentes = res.productos.map((p) => String(p.id));
     const quitados = listaCarrito.length - listaCarrito.filter((p) => existentes.includes(String(p.id))).length;
     listaCarrito = listaCarrito.filter((p) => existentes.includes(String(p.id)));
@@ -131,14 +102,6 @@ async function sincronizarCarrito() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Dibujar el carrito (lo usan todos los módulos)
-// ---------------------------------------------------------------------------
-/**
- * @param {HTMLElement} tbody
- * @param {object} op
- * @param {boolean} [op.precioEditable=false] muestra el precio como campo editable (ventas)
- */
 function renderCarrito(tbody, op = {}) {
     if (!listaCarrito.length) {
         tbody.innerHTML = '<tr><td colspan="5" class="text-center">CARRITO VACIO</td></tr>';
@@ -166,7 +129,6 @@ function renderCarrito(tbody, op = {}) {
     });
     tbody.innerHTML = html;
     actualizarTotales();
-    // Eventos por delegación: se registran una sola vez por tabla.
     if (!tbody.dataset.eventosCarrito) {
         tbody.dataset.eventosCarrito = '1';
         tbody.addEventListener('change', function (e) {
@@ -183,7 +145,6 @@ function renderCarrito(tbody, op = {}) {
     }
 }
 
-/** Actualiza solo el subtotal de una fila y el total (no redibuja la tabla, no se pierde el foco). */
 function actualizarFila(idProducto) {
     const item = buscarEnCarrito(idProducto);
     const fila = document.querySelector(`tr[data-id="${CSS.escape(String(idProducto))}"]`);
@@ -200,10 +161,6 @@ function actualizarTotales() {
     if (typeof alCambiarCarrito === 'function') alCambiarCarrito(total);
 }
 
-// ---------------------------------------------------------------------------
-// Operaciones del carrito
-// ---------------------------------------------------------------------------
-//agregar productos a localStorage
 function agregarProducto(idProducto, cantidad, stockActual, precio, nombreProducto, costo) {
     const stock = parseInt(stockActual);
     const item = buscarEnCarrito(idProducto);
@@ -231,7 +188,6 @@ function agregarProducto(idProducto, cantidad, stockActual, precio, nombreProduc
     alertaPersonalizada('success', 'PRODUCTO AGREGADO');
 }
 
-//eliminar productos del carrito
 function eliminarProducto(idProducto) {
     listaCarrito = listaCarrito.filter((p) => p.id != idProducto);
     guardarCarrito();
@@ -275,9 +231,6 @@ function cambiarPrecio(idProducto, valor, input) {
     actualizarFila(idProducto);
 }
 
-// ---------------------------------------------------------------------------
-// Búsqueda de productos
-// ---------------------------------------------------------------------------
 async function buscarProducto(valor) {
     valor = valor.trim();
     if (valor === '') return;
@@ -295,14 +248,12 @@ async function buscarProducto(valor) {
     }
 }
 
-/** Cambia a búsqueda por código (F3) o por nombre (F4) y deja el cursor listo. */
 function modoBusqueda(porNombre) {
     const radio = porNombre ? nombre : barcode;
     radio.checked = true;
     radio.click();
 }
 
-/** ¿Hay una ventana (SweetAlert o modal de Bootstrap) abierta? Entonces los atajos no actúan. */
 function hayVentanaAbierta() {
     return !!document.querySelector('.swal2-popup.swal2-show:not(.swal2-toast), .modal.show');
 }
@@ -352,7 +303,6 @@ function configurarAutocompletar(selector, ruta) {
 document.addEventListener('DOMContentLoaded', function () {
     cargarCarrito();
 
-    //mostrar input para la busqueda por nombre
     nombre.addEventListener('click', function () {
         containerCodigo.classList.add('d-none');
         containerNombre.classList.remove('d-none');
@@ -361,7 +311,6 @@ document.addEventListener('DOMContentLoaded', function () {
         errorBusqueda.textContent = '';
         input.focus();
     })
-    //mostrar input para la busqueda por codigo
     barcode.addEventListener('click', function () {
         containerNombre.classList.add('d-none');
         containerCodigo.classList.remove('d-none');
@@ -381,7 +330,6 @@ document.addEventListener('DOMContentLoaded', function () {
     })
     inputBuscarCodigo.focus();
 
-    // Atajos comunes a todas las pantallas con carrito.
     document.addEventListener('keydown', function (e) {
         if (hayVentanaAbierta()) return;
         if (e.key === 'F3') {
@@ -395,11 +343,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnVaciarCarrito = document.querySelector('#btnVaciarCarrito');
     if (btnVaciarCarrito) btnVaciarCarrito.addEventListener('click', confirmarVaciarCarrito);
 
-    //autocomplete productos
     configurarAutocompletar('#buscarProductoNombre', 'productos/buscarPorNombre');
     configurarAutocompletar('#buscarProductoNombreVentas', 'productos/buscarPorNombreVentas');
 
-    //filtro rango de fechas (tablas que cargan todo en el navegador)
     if (desde && hasta) {
         const redibujar = function () {
             if (tblHistorial) tblHistorial.draw();
@@ -419,7 +365,6 @@ document.addEventListener('DOMContentLoaded', function () {
             });
     }
 
-    // Se dibuja lo guardado y luego se completa con datos frescos del servidor.
     mostrarProducto();
     sincronizarCarrito();
 })

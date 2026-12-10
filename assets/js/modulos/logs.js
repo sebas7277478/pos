@@ -1,7 +1,6 @@
 const btnLimpiar = document.querySelector('#btnLimpiar');
 let tbl;
 document.addEventListener('DOMContentLoaded', function(){
-    //cargar datos con el plugin datatables
     tbl = $('#tblLogs').DataTable({
         ajax: {
             url: base_url + 'admin/listarLogs',

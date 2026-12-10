@@ -21,9 +21,6 @@ if (!empty($array[2])) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Seguridad común a todas las peticiones: sesión, token CSRF y método HTTP.
-// ---------------------------------------------------------------------------
 function responderJsonYSalir($codigo, $datos)
 {
     http_response_code($codigo);
@@ -35,8 +32,6 @@ function responderJsonYSalir($codigo, $datos)
 $esAjax = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest';
 $esPost = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 
-// Cookie de sesión: no legible desde JavaScript, no se envía desde otros sitios y,
-// con HTTPS, solo viaja cifrada. use_strict_mode rechaza ids de sesión inventados.
 ini_set('session.use_strict_mode', '1');
 ini_set('session.cookie_httponly', '1');
 ini_set('session.cookie_samesite', 'Lax');
@@ -52,11 +47,8 @@ if (empty($_SESSION['csrf_token'])) {
 }
 define('CSRF_TOKEN', $_SESSION['csrf_token']);
 $haySesion = !empty($_SESSION['id_usuario']);
-// Se cierra aquí; cada controlador la vuelve a abrir con session_start() como siempre.
 session_write_close();
 
-// Acciones que modifican datos: solo se aceptan por POST (un enlace, el historial
-// o la precarga del navegador no pueden anular una venta ni cerrar una caja).
 $soloPost = array(
     'Admin' => array('modificar', 'limpiraDatos'),
     'Apartados' => array('registrarApartado', 'procesarEntrega'),
@@ -75,8 +67,6 @@ $soloPost = array(
     'Usuarios' => array('registrar', 'eliminar', 'restaurar', 'modificarDatos'),
     'Ventas' => array('registrarVenta', 'anular', 'enviarCorreo', 'migrarGananciasAntiguas'),
 );
-// PHP no distingue mayúsculas en nombres de clase/método (y Windows tampoco en archivos):
-// se compara en minúsculas para que 'ventas/ANULAR' no se salte la regla.
 $ctrlMin = strtolower($controller);
 $metodoMin = strtolower($metodo);
 $requierePost = false;
@@ -89,7 +79,6 @@ if ($requierePost && !$esPost) {
     responderJsonYSalir(405, array('msg' => 'OPERACIÓN NO PERMITIDA', 'type' => 'error'));
 }
 
-// Sesión expirada en una petición AJAX: responder JSON (no redirigir a una página HTML).
 if (($esAjax || $esPost) && $ctrlMin !== 'principal' && !$haySesion) {
     responderJsonYSalir(401, array(
         'msg' => 'Su sesión expiró. Inicie sesión de nuevo.',
@@ -98,7 +87,6 @@ if (($esAjax || $esPost) && $ctrlMin !== 'principal' && !$haySesion) {
     ));
 }
 
-// Todo POST debe traer el token CSRF de la página (cabecera X-CSRF-Token o campo csrf_token).
 if ($esPost) {
     $tokenRecibido = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf_token'] ?? '');
     if (!is_string($tokenRecibido) || !hash_equals(CSRF_TOKEN, $tokenRecibido)) {

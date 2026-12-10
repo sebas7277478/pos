@@ -14,12 +14,10 @@ const nuevoAbono = document.querySelector("#nuevoAbono");
 const modalAbono = new bootstrap.Modal("#modalAbono");
 const errorCliente = document.querySelector("#errorCliente");
 
-//para filtro por rango de fechas
 const desde = document.querySelector("#desde");
 const hasta = document.querySelector("#hasta");
 
 document.addEventListener("DOMContentLoaded", function () {
-  //cargar datos con el plugin datatables
   tblCreditos = $("#tblCreditos").DataTable({
     ajax: {
       url: base_url + "creditos/listar",
@@ -41,13 +39,12 @@ document.addEventListener("DOMContentLoaded", function () {
     buttons,
     responsive: true,
     order: [[0, "ASC"]],
-    deferRender: true, // Optimización para listas largas
-    processing: true, // Indica al usuario que está cargando
+    deferRender: true,
+    processing: true,
   });
 
-  //autocomplete clientes
   $("#buscarCliente").autocomplete({
-    delay: 400, // No satura el servidor con cada tecla
+    delay: 400,
     source: function (request, response) {
       $.ajax({
         url: base_url + "creditos/buscar",
@@ -76,7 +73,6 @@ document.addEventListener("DOMContentLoaded", function () {
     },
   });
 
-  //levantar modal para agregar abono
   nuevoAbono.addEventListener("click", function () {
     idCredito.value = "";
     telefonoCliente.value = "";
@@ -134,7 +130,6 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 
-  //cargar datos con el plugin datatables
   tblAbonos = $("#tblAbonos").DataTable({
     ajax: {
       url: base_url + "creditos/listarAbonos",
@@ -155,7 +150,6 @@ document.addEventListener("DOMContentLoaded", function () {
     order: [[0, "ASC"]],
   });
 
-  //filtro rango de fechas
   desde.addEventListener("change", function () {
     tblCreditos.draw();
   });

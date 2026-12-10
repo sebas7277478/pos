@@ -16,7 +16,6 @@ const cantidadAjuste = document.querySelector('#cantidadAjuste');
 const idProductoAjuste = document.querySelector('#idProductoAjuste');
 const btnProcesar = document.querySelector('#btnProcesar');
 
-//####### Kardex ######
 const inputBuscarCodigo = document.querySelector('#buscarProductoCodigo');
 const inputBuscarNombre = document.querySelector('#buscarProductoNombre');
 const barcode = document.querySelector('#barcode');
@@ -27,10 +26,8 @@ const errorBusqueda = document.querySelector('#errorBusqueda');
 const errorBusquedaAjuste = document.querySelector('#errorBusquedaAjuste');
 
 document.addEventListener('DOMContentLoaded', function () {
-    //cargar todo los datos
     cargarInventario(base_url + 'inventarios/listarMovimientos');
 
-    //filtro
     btnBuscar.addEventListener('click', function () {
         if (mes.value == '') {
             alertaPersonalizada('warning', 'SELECCIONA EL MES');
@@ -39,7 +36,6 @@ document.addEventListener('DOMContentLoaded', function () {
             cargarInventario(url);
         }
     });
-    //reporte de inventario
     btnReporte.addEventListener('click', function () {
         if (mes.value == '') {
             window.open(base_url + 'inventarios/reporte', '_blank')
@@ -48,7 +44,6 @@ document.addEventListener('DOMContentLoaded', function () {
             window.open(url, '_blank');
         }
     });
-    //modal ajuste de inventario
     btnAjuste.addEventListener('click', function () {
         idProductoAjuste.value = '';
         buscarCodigoAjuste.value = '';
@@ -57,7 +52,6 @@ document.addEventListener('DOMContentLoaded', function () {
         modalAjuste.show();
     });
 
-    //mostrar input para la busqueda por nombre
     nombreAjuste.addEventListener('click', function () {
         containerCodigoAjuste.classList.add('d-none');
         containerNombreAjuste.classList.remove('d-none');
@@ -66,7 +60,6 @@ document.addEventListener('DOMContentLoaded', function () {
         errorBusquedaAjuste.textContent = '';
         buscarNombreAjuste.focus();
     })
-    //mostrar input para la busqueda por codigo
     barcodeAjuste.addEventListener('click', function () {
         containerNombreAjuste.classList.add('d-none');
         containerCodigoAjuste.classList.remove('d-none');
@@ -83,7 +76,6 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
     })
 
-    //autocomplete productos
     $("#buscarNombreAjuste").autocomplete({
         source: function (request, response) {
             $.ajax({
@@ -109,7 +101,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    //procesar ajuste de inventario
     btnProcesar.addEventListener('click', async function () {
         const cantidad = aNumero(cantidadAjuste.value);
         if (idProductoAjuste.value == '') {
@@ -133,8 +124,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     })
 
-    //###### Kardex ######
-    //mostrar input para la busqueda por nombre
     nombre.addEventListener('click', function () {
         containerCodigo.classList.add('d-none');
         containerNombre.classList.remove('d-none');
@@ -142,7 +131,6 @@ document.addEventListener('DOMContentLoaded', function () {
         errorBusqueda.textContent = '';
         inputBuscarNombre.focus();
     })
-    //mostrar input para la busqueda por codigo
     barcode.addEventListener('click', function () {
         containerNombre.classList.add('d-none');
         containerCodigo.classList.remove('d-none');
@@ -164,7 +152,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     })
 
-    //autocomplete productos
     $("#buscarProductoNombre").autocomplete({
         source: function (request, response) {
             $.ajax({
@@ -191,9 +178,7 @@ document.addEventListener('DOMContentLoaded', function () {
 })
 
 function cargarInventario(ruta) {
-    //cargar datos con el plugin datatables
     tblInventario = $('#tblInventario').DataTable({
-        // Paginado y búsqueda en el servidor (hay más de 100 mil movimientos).
         processing: true,
         serverSide: true,
         searchDelay: 400,
@@ -232,7 +217,6 @@ async function productoPorCodigo(valor) {
     }
 }
 
-// Se abre directo (antes esperaba 2 segundos y el navegador bloqueaba la ventana emergente).
 function reporteKardex(idProducto) {
     window.open(base_url + 'inventarios/kardex/' + idProducto, '_blank');
 }

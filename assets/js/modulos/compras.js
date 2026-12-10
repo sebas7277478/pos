@@ -1,6 +1,5 @@
 const tblNuevaCompra = document.querySelector('#tblNuevaCompra tbody');
 const serie = document.querySelector('#serie');
-//provedores
 const idProveedor = document.querySelector('#idProveedor');
 const telefonoProveedor = document.querySelector('#telefonoProveedor');
 const direccionProveedor = document.querySelector('#proveedorDireccion');
@@ -25,7 +24,6 @@ const nuevoPago = document.querySelector('#nuevoPago');
 const modalPagos = new bootstrap.Modal('#modalPagos');
 
 document.addEventListener('DOMContentLoaded', function () {
-    //autocomplete proveedores
     $("#buscarProveedor").autocomplete({
         source: function (request, response) {
             $.ajax({
@@ -53,7 +51,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-     //autocomplete proveedores para pagos
      $("#buscarProveedorPagos").autocomplete({
         source: function (request, response) {
             $.ajax({
@@ -86,7 +83,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    //completar compra
     btnAccion.addEventListener('click', async function () {
         if (!listaCarrito.length) {
             alertaPersonalizada('warning', 'CARRITO VACIO');
@@ -120,8 +116,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     })
 
-    //mostrar historial
-    //cargar datos con el plugin datatables
     tblHistorial = $('#tblHistorial').DataTable({
         ajax: {
             url: base_url + 'compras/listar',
@@ -144,8 +138,6 @@ document.addEventListener('DOMContentLoaded', function () {
         responsive: true,
         order: [[0, 'desc']],
     });
-
-    //levantar modal pagos
 
     nuevoPago.addEventListener('click', function() {
         idProveedorPagos.value = '';
@@ -185,7 +177,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
 })
 
-//cargar productos (lo llama busqueda.js cada vez que cambia el carrito)
 function mostrarProducto() {
     renderCarrito(tblNuevaCompra);
 }

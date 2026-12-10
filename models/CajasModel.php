@@ -6,16 +6,11 @@ class CajasModel extends Operaciones
         parent::__construct();
     }
 
-    /** Caja abierta del usuario (sin bloquear). */
     public function getCaja($id_usuario)
     {
         return $this->getCajaAbierta($id_usuario);
     }
 
-    /**
-     * Abre una caja. Se bloquea la fila del usuario para que dos clics a la vez
-     * (o dos pestañas) no puedan dejar DOS cajas abiertas para el mismo usuario.
-     */
     public function abrirCaja($monto, $fecha_apertura, $id_usuario)
     {
         return $this->transaccion(function () use ($monto, $fecha_apertura, $id_usuario) {
@@ -37,10 +32,6 @@ class CajasModel extends Operaciones
         return $this->selectAll($sql);
     }
 
-    /**
-     * Registra un gasto en la caja abierta del usuario, validando el saldo
-     * con la caja bloqueada (dos gastos simultaneos no pueden pasarse del saldo).
-     */
     public function registraGasto($monto, $descripcion, $destino, $id_usuario)
     {
         return $this->transaccion(function () use ($monto, $descripcion, $destino, $id_usuario) {
@@ -59,7 +50,6 @@ class CajasModel extends Operaciones
         return $this->selectAll($sql);
     }
 
-    /** Totales de la caja abierta del usuario (o ceros si no tiene). */
     public function getTotalesUsuario($id_usuario)
     {
         $caja = $this->getCajaAbierta($id_usuario);
@@ -69,11 +59,6 @@ class CajasModel extends Operaciones
         return $this->getTotalesCaja($caja['id']);
     }
 
-    /**
-     * Cierra la caja abierta del usuario. La fila de la caja se bloquea, asi que una
-     * venta que llegue "al mismo tiempo" o entra antes del cierre (y se cuenta) o
-     * es rechazada (caja cerrada). Nunca queda a medias.
-     */
     public function cerrarCaja($id_usuario, $fecha_cierre)
     {
         return $this->transaccion(function () use ($id_usuario, $fecha_cierre) {
@@ -88,7 +73,6 @@ class CajasModel extends Operaciones
             if ($filas !== 1) {
                 throw new NegocioException('LA CAJA YA FUE CERRADA');
             }
-            // (ya no se toca el campo "apertura": cada movimiento pertenece a su caja por id_caja)
             return $t;
         });
     }

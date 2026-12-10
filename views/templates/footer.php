@@ -1,18 +1,11 @@
 </div>
 </div>
-<!--end page wrapper -->
-<!--start overlay-->
 <div class="overlay toggle-icon"></div>
-<!--end overlay-->
-<!--Start Back To Top Button-->
 <a href="javaScript:;" class="back-to-top"><i class='bx bxs-up-arrow-alt'></i></a>
-<!--End Back To Top Button-->
 <footer class="page-footer">
     <p class="mb-0">EasyConta © <?php echo date('Y'); ?>. All right reserved.</p>
 </footer>
 </div>
-<!--end wrapper-->
-<!--start switcher-->
 <div class="switcher-wrapper">
     <div class="switcher-btn"> <i class='bx bx-cog bx-spin'></i>
     </div>
@@ -107,20 +100,15 @@
         </div>
     </div>
 </div>
-<!--end switcher-->
-<!-- Variables globales -->
 <script>
     const base_url = '<?php echo BASE_URL; ?>';
     const CSRF_TOKEN = '<?php echo CSRF_TOKEN; ?>';
 </script>
-<!-- Bootstrap JS -->
 <script src="<?php echo BASE_URL; ?>assets/js/bootstrap.bundle.min.js"></script>
-<!--plugins-->
 <script src="<?php echo BASE_URL; ?>assets/js/jquery.min.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/plugins/simplebar/js/simplebar.min.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/plugins/metismenu/js/metisMenu.min.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/plugins/perfect-scrollbar/js/perfect-scrollbar.js"></script>
-<!--app JS-->
 <script src="<?php echo BASE_URL; ?>assets/js/app.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/js/all.min.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/DataTables/datatables.min.js"></script>
@@ -129,7 +117,6 @@
 <script src="<?php echo BASE_URL; ?>assets/js/api.js"></script>
 <script src="<?php echo BASE_URL; ?>assets/js/funciones.js"></script>
 <?php
-// Librerías pesadas: solo en las páginas que las usan (antes se cargaban ~1.7 MB en todas).
 $scriptPagina = $data['script'] ?? '';
 $usaEditor = in_array($scriptPagina, array('admin.js', 'cajas.js', 'clientes.js', 'proveedor.js'), true);
 $usaGraficas = in_array($scriptPagina, array('cajas.js', 'index.js'), true);

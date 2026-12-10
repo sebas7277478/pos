@@ -19,7 +19,6 @@ const errorTelefono = document.querySelector('#errorTelefono');
 const errorDireccion = document.querySelector('#errorDireccion');
 
 document.addEventListener('DOMContentLoaded', function () {
-    //cargar datos con el plugin datatables
     tblClientes = $('#tblClientes').DataTable({
         ajax: {
             url: base_url + 'clientes/listar',
@@ -42,7 +41,6 @@ document.addEventListener('DOMContentLoaded', function () {
         responsive: true,
         order: [[0, 'asc']],
     });
-    //Inicializar un Editor
     ClassicEditor
         .create(document.querySelector('#direccion'), {
             toolbar: {
@@ -65,7 +63,6 @@ document.addEventListener('DOMContentLoaded', function () {
             console.error(error);
         });
 
-    //limpiar campos
     btnNuevo.addEventListener('click', function () {
         id.value = '';
         btnAccion.textContent = 'Registrar';
@@ -73,7 +70,6 @@ document.addEventListener('DOMContentLoaded', function () {
         editorDireccion.setData('');
         limpiarCampos();
     })
-    //registrar clientes
     formulario.addEventListener('submit', function (e) {
         e.preventDefault();
         limpiarCampos();
@@ -90,7 +86,6 @@ document.addEventListener('DOMContentLoaded', function () {
         } else {
             const url = base_url + 'clientes/registrar';
             insertarRegistros(url, this, tblClientes, btnAccion, false).then((res) => {
-                // Solo se limpia la dirección si se guardó (si falla, el usuario no pierde lo escrito).
                 if (res && res.type == 'success') editorDireccion.setData('');
             });
         }

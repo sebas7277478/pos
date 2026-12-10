@@ -1,6 +1,5 @@
 let tblUsuarios;
 document.addEventListener('DOMContentLoaded', function () {
-    //cargar datos con el plugin datatables
     tblUsuarios = $('#tblUsuarios').DataTable({
         ajax: {
             url: base_url + 'usuarios/listarInactivos',
@@ -24,7 +23,6 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 })
 
-//function para elimnar usuario
 function restaurarUsuario(idUsuario) {
     const url = base_url + 'usuarios/restaurar/' + idUsuario;
     restaurarRegistros(url, tblUsuarios);

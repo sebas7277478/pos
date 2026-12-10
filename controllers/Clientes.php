@@ -221,7 +221,6 @@ class Clientes extends Controller
         die();
     }
 
-    //buscar clientes para la venta
     public function buscar()
     {
         $array = array();

@@ -36,11 +36,6 @@ function verificar($valor)
     return is_numeric($indice);
 }
 
-/**
- * Revisa una imagen subida ($_FILES['campo']). Devuelve '' si es válida o el mensaje de error.
- * Se mira el contenido real del archivo (no el nombre ni lo que dice el navegador):
- * solo JPG, PNG, GIF o WEBP y como máximo $maxMB megas.
- */
 function errorImagenSubida($archivo, $maxMB = 2)
 {
     if (!is_array($archivo) || !isset($archivo['error'])) {
@@ -63,7 +58,6 @@ function errorImagenSubida($archivo, $maxMB = 2)
     return '';
 }
 
-/** true si en $_FILES[$campo] vino un archivo (aunque sea inválido). */
 function seSubioArchivo($campo)
 {
     return isset($_FILES[$campo]['error']) && $_FILES[$campo]['error'] !== UPLOAD_ERR_NO_FILE;

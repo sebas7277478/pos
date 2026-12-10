@@ -1,6 +1,5 @@
 let tblProductos;
 document.addEventListener('DOMContentLoaded', function(){
-    //cargar datos con el plugin datatables
     tblProductos = $('#tblProductos').DataTable({
         ajax: {
             url: base_url + 'productos/listarInactivos',

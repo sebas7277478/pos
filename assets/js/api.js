@@ -1,16 +1,3 @@
-/**
- * api.js - Comunicación con el servidor (AJAX) para todo el sistema.
- *
- * Todas las pantallas usan api() en lugar de XMLHttpRequest / fetch sueltos, así:
- *  - Si falla la red, el servidor responde con error o la sesión expiró, el usuario SIEMPRE ve un mensaje.
- *  - El botón que lanzó la acción se desactiva y muestra "procesando" hasta que llega la respuesta
- *    (evita dobles clics: ventas dobles, cierres dobles, etc.).
- *  - Las peticiones que modifican datos (POST) llevan el token CSRF.
- *
- * Requiere: SweetAlert2 (Swal) y las constantes globales base_url y CSRF_TOKEN.
- */
-
-/** Escapa texto para insertarlo dentro de HTML (evita que un nombre con <script> se ejecute). */
 function escaparHtml(valor) {
   if (valor === null || valor === undefined) return "";
   return String(valor)
@@ -21,14 +8,12 @@ function escaparHtml(valor) {
     .replace(/'/g, "&#39;");
 }
 
-/** Convierte un texto a número; acepta coma decimal. Devuelve NaN si no es un número. */
 function aNumero(valor) {
     if (valor === null || valor === undefined) return NaN;
     const texto = String(valor).trim().replace(/\s/g, '').replace(',', '.');
     if (texto === '' || !/^-?\d*\.?\d+$/.test(texto)) return NaN;
     return parseFloat(texto);
 }
-/** Igual que number_format($n, 2) de PHP: 1,234.50 */
 function formatoMoneda(n) {
     return (isFinite(n) ? n : 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
@@ -36,14 +21,12 @@ function redondear2(n) {
     return Math.round((n + Number.EPSILON) * 100) / 100;
 }
 
-/** Quita etiquetas HTML y devuelve solo el texto (sin ejecutar nada: se usa DOMParser). */
 function textoPlano(html) {
   if (!html) return "";
   const doc = new DOMParser().parseFromString(String(html), "text/html");
   return (doc.body.textContent || "").trim();
 }
 
-/** Toast en la esquina. Los errores y advertencias duran más para que se alcancen a leer. */
 function alertaPersonalizada(type, msg) {
   const tipo = ["success", "error", "warning", "info", "question"].includes(type) ? type : "info";
   const duracion = tipo === "success" || tipo === "info" ? 2000 : 4500;
@@ -58,7 +41,6 @@ function alertaPersonalizada(type, msg) {
   });
 }
 
-/** Ventana de confirmación. Devuelve true si el usuario aceptó. */
 async function confirmar(titulo, texto = "", textoBoton = "Sí, continuar") {
   const r = await Swal.fire({
     title: titulo,
@@ -75,7 +57,6 @@ async function confirmar(titulo, texto = "", textoBoton = "Sí, continuar") {
 }
 
 let _avisoSesionMostrado = false;
-/** La sesión expiró: se avisa una sola vez y se lleva al login (el carrito queda guardado). */
 function sesionExpirada(msg) {
   if (_avisoSesionMostrado) return;
   _avisoSesionMostrado = true;
@@ -91,7 +72,6 @@ function sesionExpirada(msg) {
   });
 }
 
-/** Desactiva un botón mostrando un spinner, y lo restaura después. */
 function botonCargando(boton, cargando) {
   if (!boton) return;
   if (cargando) {
@@ -112,7 +92,6 @@ function botonCargando(boton, cargando) {
   }
 }
 
-/** Interpreta la respuesta como JSON. Si PHP imprimió avisos antes del JSON, intenta recuperarlo. */
 function _leerJson(texto) {
   if (!texto) return null;
   try {
@@ -125,23 +104,12 @@ function _leerJson(texto) {
         console.warn("El servidor envió texto antes del JSON:", texto.slice(0, inicio));
         return datos;
       } catch (e2) {
-        /* sigue abajo */
       }
     }
     return undefined;
   }
 }
 
-/**
- * Petición al servidor.
- * @param {string} url
- * @param {object} [op]
- * @param {string} [op.method='GET']  'POST' para todo lo que modifica datos.
- * @param {FormData|object|string} [op.body]  FormData se envía tal cual; un objeto se envía como JSON.
- * @param {HTMLElement} [op.boton]  botón a desactivar mientras se espera.
- * @param {boolean} [op.silencioso=false]  no mostrar alertas de error (el llamador las maneja).
- * @returns {Promise<any|null>} los datos JSON, o null si hubo un error (ya se avisó al usuario).
- */
 async function api(url, op = {}) {
   const method = (op.method || "GET").toUpperCase();
   const boton = op.boton || null;
@@ -149,7 +117,6 @@ async function api(url, op = {}) {
     if (!op.silencioso) alertaPersonalizada(tipo, msg);
   };
 
-  // Evita el doble clic: si el botón ya está procesando, no se envía otra vez.
   if (boton && boton.dataset.cargando === "1") return null;
 
   const headers = { "X-Requested-With": "XMLHttpRequest", Accept: "application/json" };
@@ -178,7 +145,6 @@ async function api(url, op = {}) {
       sesionExpirada(datos && datos.msg);
       return null;
     }
-    // Si la sesión expiró y el servidor redirigió al login, llega HTML en lugar de JSON.
     if (datos === undefined && resp.redirected) {
       if (resp.url.includes("admin/permisos")) {
         avisar("warning", "No tiene permiso para esta acción.");
@@ -202,12 +168,10 @@ async function api(url, op = {}) {
   }
 }
 
-/** Atajo para POST. */
 function apiPost(url, body, op = {}) {
   return api(url, Object.assign({}, op, { method: "POST", body: body === undefined ? null : body }));
 }
 
-// --- jQuery (autocompletar, DataTables): mismos encabezados y mismo manejo de sesión/errores ---
 if (window.jQuery) {
   jQuery.ajaxSetup({
     headers: {
@@ -223,8 +187,6 @@ if (window.jQuery) {
     }
   });
   if (jQuery.fn.dataTable) {
-    // Seguridad: los datos de las tablas se muestran como TEXTO (un producto o cliente llamado
-    // "<script>..." no se ejecuta). Solo estas columnas, que arma el propio servidor, llevan HTML.
     const COLUMNAS_HTML = ["acciones", "accion", "imagen", "foto", "estado"];
     jQuery.extend(true, jQuery.fn.dataTable.defaults, {
       columnDefs: [
@@ -234,14 +196,12 @@ if (window.jQuery) {
             if (tipo !== "display" || dato === null || dato === undefined) return dato;
             const columna = meta.settings.aoColumns[meta.col].mData;
             if (COLUMNAS_HTML.includes(columna)) return dato;
-            // La dirección se guarda con formato (editor): se muestra solo su texto.
             if (columna === "direccion") return escaparHtml(textoPlano(dato));
             return escaparHtml(dato);
           },
         },
       ],
     });
-    // En lugar del alert() nativo de DataTables, un aviso normal.
     jQuery.fn.dataTable.ext.errMode = "none";
     jQuery(document).on("error.dt", function (e, settings, techNote, message) {
       console.error("DataTables:", message);

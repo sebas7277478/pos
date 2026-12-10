@@ -52,8 +52,6 @@ class Ventas extends Controller
             echo json_encode(['msg' => 'CARRITO VACÍO', 'type' => 'warning']);
             return;
         }
-        // Sin cliente elegido (vacío) la venta se registra al "Consumidor final" (DIAN 222222222222);
-        // eso lo resuelve el modelo. Lo que no se acepta es un id que no sea un número.
         if (!empty($datos['idCliente']) && !is_numeric($datos['idCliente'])) {
             echo json_encode(['msg' => 'CLIENTE NO VÁLIDO', 'type' => 'warning']);
             return;
@@ -75,7 +73,6 @@ class Ventas extends Controller
             'pago' => $datos['pago'] ?? 0
         ];
 
-        // La venta (caja, stock, detalle, credito) se guarda en UNA transaccion.
         try {
             $idVenta = $this->model->procesarVentaEfectiva($datosVenta, $productosParaModelo, $this->id_usuario);
         } catch (Throwable $e) {
@@ -83,10 +80,7 @@ class Ventas extends Controller
             return;
         }
 
-        // La venta YA esta guardada. Si la impresora falla, solo se avisa:
-        // el cajero debe recibir "success" para que se limpie el carrito.
         $respuesta = ['msg' => 'VENTA GENERADA', 'type' => 'success', 'idVenta' => $idVenta];
-        // Serie de la próxima venta, para actualizar la pantalla sin recargarla.
         $resultSerie = $this->model->getSerie();
         $respuesta['siguienteSerie'] = $this->generate_numbers(((int) $resultSerie['total']) + 1, 1, 8)[0];
         if (!empty($datos['impresion'])) {
@@ -124,7 +118,6 @@ class Ventas extends Controller
 
         if ($tipo == 'ticked') {
             $this->impresionDirecta($idVenta);
-            //$dompdf->setPaper(array(0, 0, 222, 841), 'portrait');
         } else {
             $data['title'] = 'Reporte';
             $data['empresa'] = $this->model->getEmpresa();
@@ -137,10 +130,8 @@ class Ventas extends Controller
             $dompdf->setOptions($options);
             $dompdf->loadHtml($html);
             $dompdf->setPaper('A4', 'vertical');
-            // Render the HTML as PDF
             $dompdf->render();
 
-            // Output the generated PDF to Browser
             $dompdf->stream('reporte.pdf', array('Attachment' => false));
         }
     }
@@ -148,7 +139,6 @@ class Ventas extends Controller
     public function listarServerSide()
     {
         header('Content-Type: application/json; charset=utf-8');
-        // Búsqueda, orden y paginación en SQL (el buscador de la tabla ahora sí funciona).
         $respuesta = $this->model->paginarDataTables(
             "v.id, v.fecha, v.hora, v.total, c.nombre, v.serie, v.metodo, v.estado,
              (SELECT SUM(ganancia) FROM venta_detalle WHERE id_venta = v.id) AS ganancia_total",
@@ -199,7 +189,6 @@ class Ventas extends Controller
     }
 
 
-    // Endpoint del ticket (lo llama el navegador)
     public function impresionDirecta($idVenta)
     {
         $this->imprimirTicket($idVenta);
@@ -214,20 +203,16 @@ class Ventas extends Controller
         $connector = new WindowsPrintConnector($nombre_impresora);
         $printer = new Printer($connector);
 
-        # Vamos a alinear al centro lo próximo que imprimamos
         $printer->setJustification(Printer::JUSTIFY_CENTER);
 
         $printer->text($empresa['nombre'] . "\n");
         $printer->text('Nit: ' . $empresa['ruc'] . "\n");
         $printer->text('Telefono: ' . $empresa['telefono'] . "\n");
         $printer->text('Dirección: ' . strip_tags($empresa['direccion']) . "\n");
-        #La fecha también
         $printer->text(date("Y-m-d H:i:s") . "\n\n");
 
-        #Datos del cliente
         $printer->text('Datos del Cliente' . "\n");
         $printer->text('--------------------' . "\n");
-        /*Alinear a la izquierda para la cantidad y el nombre*/
         $printer->setJustification(Printer::JUSTIFY_LEFT);
         $printer->text($venta['identidad'] . ': ' . $venta['num_identidad'] . "\n\n");
 
@@ -287,7 +272,6 @@ class Ventas extends Controller
         return $result;
     }
 
-    // ENVIAR TICKET AL CORREO DEL CLIENTE
     public function enviarCorreo($idVenta)
     {
         $data['empresa'] = $this->model->getEmpresa();
@@ -299,24 +283,20 @@ class Ventas extends Controller
         if (!empty($data)) {
             $mail = new PHPMailer(true);
             try {
-                //Server settings
-                //$mail->SMTPDebug = SMTP::DEBUG_SERVER;                      //Enable verbose debug output
-                $mail->SMTPDebug = 0;                      //Enable verbose debug output
-                $mail->isSMTP();                                            //Send using SMTP
-                $mail->Host = HOST_SMTP;                     //Set the SMTP server to send through
-                $mail->SMTPAuth = true;                                   //Enable SMTP authentication
-                $mail->Username = USER_SMTP;                     //SMTP username
-                $mail->Password = CLAVE_SMTP;                               //SMTP password
-                $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;            //Enable implicit TLS encryption
-                $mail->Port = PUERTO_SMTP;                                    //TCP port to connect to; use 587 if you have set `SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS`
+                $mail->SMTPDebug = 0;
+                $mail->isSMTP();
+                $mail->Host = HOST_SMTP;
+                $mail->SMTPAuth = true;
+                $mail->Username = USER_SMTP;
+                $mail->Password = CLAVE_SMTP;
+                $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
+                $mail->Port = PUERTO_SMTP;
 
-                //Recipients
                 $mail->setFrom($data['empresa']['correo'], $data['empresa']['nombre']);
                 $mail->addAddress($data['venta']['correo']);
 
-                //Content
                 $mail->isHTML(true);
-                $mail->CharSet = 'UTF-8';                                  //Set email format to HTML
+                $mail->CharSet = 'UTF-8';
                 $mail->Subject = 'Comprobante - ' . TITLE;
                 $mail->Body = $html;
 
@@ -364,10 +344,8 @@ class Ventas extends Controller
         $desde = $_GET['desde'] ?? date('Y-m-01');
         $hasta = $_GET['hasta'] ?? date('Y-m-d');
 
-        // Ventas del rango
         $ventas = $this->model->listarPorFechas($desde, $hasta);
 
-        // 👉 GANANCIA TOTAL USANDO EL MODELO
         $ganancia = $this->model->gananciaPorFechas($desde, $hasta);
 
         $this->generarExcelVentas($ventas, $ganancia['ganancia'], $desde, $hasta);
@@ -379,9 +357,6 @@ class Ventas extends Controller
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Reporte Ventas');
 
-        // =============================
-        // ENCABEZADO
-        // =============================
         $sheet->mergeCells('A1:H1');
         $sheet->setCellValue('A1', 'REPORTE DE VENTAS');
 
@@ -391,9 +366,6 @@ class Ventas extends Controller
         $sheet->getStyle('A1:A2')->getFont()->setBold(true)->setSize(14);
         $sheet->getStyle('A1:A2')->getAlignment()->setHorizontal('center');
 
-        // =============================
-        // CABECERAS TABLA
-        // =============================
         $fila = 4;
 
         $cabeceras = [
@@ -415,9 +387,6 @@ class Ventas extends Controller
             $col++;
         }
 
-        // =============================
-        // DATOS
-        // =============================
         $fila++;
 
         foreach ($ventas as $venta) {
@@ -434,9 +403,6 @@ class Ventas extends Controller
             $fila++;
         }
 
-        // =============================
-        // GANANCIA TOTAL
-        // =============================
         $fila += 1;
 
         $sheet->mergeCells("A{$fila}:F{$fila}");
@@ -445,16 +411,10 @@ class Ventas extends Controller
 
         $sheet->getStyle("A{$fila}:G{$fila}")->getFont()->setBold(true);
 
-        // =============================
-        // AJUSTES
-        // =============================
         foreach (range('A', 'H') as $column) {
             $sheet->getColumnDimension($column)->setAutoSize(true);
         }
 
-        // =============================
-        // DESCARGA
-        // =============================
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="reporte_ventas_' . $desde . '_al_' . $hasta . '.xlsx"');
         header('Cache-Control: max-age=0');

@@ -20,7 +20,6 @@
                     <img src="https://cdn.searchenginejournal.com/wp-content/uploads/2019/03/shutterstock_1338315902.png" class="img-fluid" alt="">
                 </div>
             </div>
-            <!--end row-->
         </div>
     </div>
 </div>

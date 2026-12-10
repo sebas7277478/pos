@@ -1,8 +1,5 @@
 <?php
 class Conexion{
-    // Una sola conexión PDO compartida por todos los modelos de la petición.
-    // Así, una transacción abierta desde un modelo también cubre las consultas
-    // que hagan otros modelos dentro de la misma petición.
     private static $conect = null;
     public function __construct() {
         if (self::$conect !== null) {
@@ -11,7 +8,6 @@ class Conexion{
         $pdo = "mysql:host=" . HOST . ";dbname=" . DBNAME . ";" . CHARSET;
         try {
             self::$conect = new PDO($pdo, USER, PASS, array(
-                // rowCount() devuelve filas COINCIDENTES, no solo las modificadas
                 PDO::MYSQL_ATTR_FOUND_ROWS => true,
             ));
             self::$conect->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);

@@ -69,15 +69,9 @@
         <tbody>
             <?php
             $productos = json_decode($data['compra']['productos'], true);
-            //IGV incluido
             $subTotal = $data['compra']['total'] / 1.18;
             $igv = $data['compra']['total'] - $subTotal;
             $total = $data['compra']['total'];
-
-            //IGV no incluido
-            // $subTotal = $data['compra']['total'];
-            // $igv = $subTotal * 0.18;
-            // $total = $subTotal + $igv;
 
             foreach ($productos as $producto) { ?>
                 <tr>

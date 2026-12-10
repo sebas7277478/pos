@@ -6,11 +6,6 @@ class InventariosModel extends Operaciones
         parent::__construct();
     }
 
-    /**
-     * Movimientos de inventario de TODOS los usuarios (el stock es de la tienda, no de
-     * cada cajero). Sin filtro de mes se devuelven los 5000 mas recientes.
-     * ($id_usuario se conserva en la firma por compatibilidad, ya no filtra.)
-     */
     public function getMovimientos($id_usuario = null)
     {
         $sql = "SELECT i.*, p.descripcion 
@@ -21,10 +16,6 @@ class InventariosModel extends Operaciones
         return $this->selectAll($sql);
     }
 
-    /**
-     * Devuelve movimientos filtrando por mes y año.
-     * IMPORTANTE: casteamos $anio y $mes a int para prevenir inyección.
-     */
     public function getMovimientosMes($anio, $mes, $id_usuario = null)
     {
         $sql = "SELECT i.*, p.descripcion 
@@ -36,11 +27,6 @@ class InventariosModel extends Operaciones
         return $this->selectAll($sql, [$desde, $desde]);
     }
 
-    /**
-     * Ajuste de inventario ATOMICO: suma o resta $cantidad (con signo) directamente en la
-     * base de datos y registra el movimiento, en una transaccion. Ya no se calcula
-     * "cantidad nueva" en PHP (eso pisaba las ventas hechas en paralelo).
-     */
     public function procesarAjuste($idProducto, $cantidad, $id_usuario)
     {
         return $this->transaccion(function () use ($idProducto, $cantidad, $id_usuario) {
@@ -64,9 +50,6 @@ class InventariosModel extends Operaciones
         });
     }
 
-    /**
-     * Kardex de un producto (todos los usuarios)
-     */
     public function getKardex($idProducto, $id_usuario = null)
     {
         $sql = "SELECT i.accion, i.cantidad, i.stock_actual, i.fecha, p.descripcion 

@@ -74,16 +74,10 @@
                 $productos = [];
             }
 
-            //IGV incluido
             $subTotal = $data['venta']['total'] / 1.18;
             $igv = $data['venta']['total'] - $subTotal;
             $totalSD = $data['venta']['total'] - $data['venta']['descuento'];
             $totalCD = $data['venta']['total'];
-
-            //IGV no incluido
-            // $subTotal = $data['venta']['total'];
-            // $igv = $subTotal * 0.18;
-            // $total = $subTotal + $igv;
 
             foreach ($productos as $producto) { ?>
                 <tr>

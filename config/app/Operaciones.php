@@ -1,12 +1,4 @@
 <?php
-/**
- * Operaciones compartidas que tocan stock y caja. Los modelos de ventas, compras,
- * apartados, créditos, cajas e inventarios heredan de aquí para que TODOS muevan
- * el stock y la caja de la misma forma (atómica y con transacción).
- *
- * Regla de orden de bloqueos (evita deadlocks): primero la caja, luego la venta /
- * compra / crédito, y al final los productos ordenados por id.
- */
 class Operaciones extends Query
 {
     public function __construct()
@@ -14,8 +6,6 @@ class Operaciones extends Query
         parent::__construct();
     }
 
-    // ---------------- caja ----------------
-    /** Caja abierta del usuario. Con $bloquear = true la fila queda bloqueada hasta el commit. */
     public function getCajaAbierta($idUsuario, $bloquear = false)
     {
         $sql = "SELECT * FROM cajas WHERE estado = 1 AND id_usuario = ?" . ($bloquear ? " FOR UPDATE" : "");
@@ -26,7 +16,6 @@ class Operaciones extends Query
         $sql = "SELECT * FROM cajas WHERE id = ?" . ($bloquear ? " FOR UPDATE" : "");
         return $this->select($sql, array($idCaja));
     }
-    /** Devuelve la caja abierta (bloqueada) o lanza error si el usuario no tiene una. */
     public function exigirCajaAbierta($idUsuario, $mensaje = 'LA CAJA ESTA CERRADA')
     {
         $caja = $this->getCajaAbierta($idUsuario, true);
@@ -36,13 +25,6 @@ class Operaciones extends Query
         return $caja;
     }
 
-    // ---------------- totales de caja ----------------
-    /**
-     * Totales de UNA caja concreta (por id_caja, no por "apertura"):
-     *   ingresos = ventas CONTADO (total - descuento) + apartados + abonos de credito
-     *   egresos  = compras CONTADO + gastos + abonos a proveedores
-     *   saldo    = monto inicial + ingresos - egresos
-     */
     public function getTotalesCaja($idCaja)
     {
         $suma = function ($sql) use ($idCaja) {
@@ -72,8 +54,6 @@ class Operaciones extends Query
         );
     }
 
-    // ---------------- stock ----------------
-    /** Valida una cantidad: entero mayor que 0. */
     public static function cantidadValida($valor)
     {
         if (!is_numeric($valor) || (float) $valor != (int) $valor || (int) $valor <= 0) {
@@ -82,10 +62,6 @@ class Operaciones extends Query
         return (int) $valor;
     }
 
-    /**
-     * Junta productos repetidos y los ordena por id (orden fijo de bloqueo).
-     * Devuelve [id => ['cantidad' => n, 'precio' => p]]
-     */
     public static function normalizarCarrito($productos)
     {
         $lista = array();
@@ -106,7 +82,6 @@ class Operaciones extends Query
         return $lista;
     }
 
-    /** Resta stock de forma atómica. Falla si no hay suficiente. Devuelve el stock resultante. */
     public function descontarStock($idProducto, $cantidad, $contarVenta = true)
     {
         $filas = $this->ejecutar(
@@ -123,7 +98,6 @@ class Operaciones extends Query
         return $this->getStockBloqueado($idProducto);
     }
 
-    /** Suma stock de forma atómica. $restarVenta = true cuando es una devolución de venta. */
     public function aumentarStock($idProducto, $cantidad, $restarVenta = false)
     {
         $filas = $this->ejecutar(

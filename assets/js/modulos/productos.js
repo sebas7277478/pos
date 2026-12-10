@@ -23,9 +23,7 @@ const errorMedida = document.querySelector('#errorMedida');
 const errorCategoria = document.querySelector('#errorCategoria');
 
 document.addEventListener('DOMContentLoaded', function () {
-    //cargar datos con el plugin datatables
     tblProductos = $('#tblProductos').DataTable({
-        // Paginado y búsqueda en el servidor (para catálogos grandes).
         processing: true,
         serverSide: true,
         searchDelay: 400,
@@ -53,7 +51,6 @@ document.addEventListener('DOMContentLoaded', function () {
         responsive: true,
         order: [[0, 'asc']],
     });
-    //vista Previa
     foto.addEventListener('change', function (e) {
         foto_actual.value = '';
         if (e.target.files[0].type == 'image/png' ||
@@ -68,7 +65,6 @@ document.addEventListener('DOMContentLoaded', function () {
             alertaPersonalizada('warning', 'SOLO SE PERMITEN IMG DE TIPO PNG-JPG-JPEG');
         }
     })
-    //limpiar campos
     btnNuevo.addEventListener('click', function () {
         id.value = '';
         btnAccion.textContent = 'Registrar';
@@ -76,7 +72,6 @@ document.addEventListener('DOMContentLoaded', function () {
         deleteImg();
         limpiarCampos();
     })
-    //registrar Productos
     formulario.addEventListener('submit', function (e) {
         e.preventDefault();
         limpiarCampos();

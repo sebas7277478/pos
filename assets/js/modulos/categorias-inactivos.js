@@ -1,6 +1,5 @@
 let tblCategorias;
 document.addEventListener('DOMContentLoaded', function(){
-    //cargar datos con el plugin datatables
     tblCategorias = $('#tblCategorias').DataTable({
         ajax: {
             url: base_url + 'categorias/listarInactivos',

@@ -9,7 +9,6 @@ const clave = document.querySelector('#clave');
 const rol = document.querySelector('#rol');
 const id = document.querySelector('#id');
 
-//elementos para mostor errore
 const errorNombre = document.querySelector('#errorNombre');
 const errorApellido = document.querySelector('#errorApellido');
 const errorCorreo = document.querySelector('#errorCorreo');
@@ -22,7 +21,6 @@ const btnAccion = document.querySelector('#btnAccion');
 const btnNuevo = document.querySelector('#btnNuevo');
 
 document.addEventListener('DOMContentLoaded', function () {
-    //cargar datos con el plugin datatables
     tblUsuarios = $('#tblUsuarios').DataTable({
         ajax: {
             url: base_url + 'usuarios/listar',
@@ -44,7 +42,6 @@ document.addEventListener('DOMContentLoaded', function () {
         responsive: true,
         order: [[0, 'asc']],
     });
-    //Limpiar Campos
     btnNuevo.addEventListener('click', function () {
         id.value = '';
         btnAccion.textContent = 'Registrar';
@@ -53,7 +50,6 @@ document.addEventListener('DOMContentLoaded', function () {
         nombres.focus();
         limpiarCampos();
     })
-    //registrar usuarios
     formulario.addEventListener('submit', function (e) {
         e.preventDefault();
         limpiarCampos();
@@ -78,12 +74,10 @@ document.addEventListener('DOMContentLoaded', function () {
     })
 
 })
-//function para elimnar usuario
 function eliminarUsuario(idUsuario) {
     const url = base_url + 'usuarios/eliminar/' + idUsuario;
     eliminarRegistros(url, tblUsuarios);
 }
-// function para recuperar los datos
 async function editarUsuario(idUsuario) {
     limpiarCampos();
     const res = await api(base_url + 'usuarios/editar/' + idUsuario);

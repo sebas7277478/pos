@@ -36,14 +36,12 @@
                         <input type="radio" id="nombre" name="buscarProducto"><i class="fas fa-list"></i> Nombre
                     </label>
                 </div>
-                <!-- input para buscar codigo -->
                 <div class="input-group mb-2" id="containerCodigo">
                     <span class="input-group-text"><i class="fas fa-search"></i></span>
                     <input class="form-control" type="text" id="buscarProductoCodigo"
                         placeholder="Ingrese Barcode - Enter" autocomplete="off">
                 </div>
 
-                <!-- input para buscar nombre -->
                 <div class="input-group d-none mb-2" id="containerNombre">
                     <span class="input-group-text"><i class="fas fa-search"></i></span>
                     <input class="form-control" type="text" id="buscarProductoNombre" placeholder="Buscar Producto"
@@ -51,8 +49,6 @@
                 </div>
 
                 <span class="text-danger fw-bold mb-2" id="errorBusqueda"></span>
-
-                <!-- table productos -->
 
                 <div class="table-responsive">
                     <table class="table table-bordered table-striped table-hover align-middle" id="tblNuevaCompra"

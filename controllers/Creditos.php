@@ -36,7 +36,6 @@ class Creditos extends Controller
     {
         $data = $this->model->getCreditos();
         foreach ($data as &$credito) {
-            // El cálculo ya viene de SQL, solo formateamos
             $restante = $credito['restante'];
 
             if ($restante < 0.1 && $credito['estado'] == CreditosModel::ESTADO_PENDIENTE) {
@@ -140,7 +139,7 @@ class Creditos extends Controller
         $datos = json_decode($json, true);
 
         if (!empty($datos['idCredito']) && !empty($datos['monto_abonar'])) {
-            $idCliente = intval($datos['idCredito']);   // el JS manda el id del CLIENTE en este campo
+            $idCliente = intval($datos['idCredito']);
             $monto = floatval($datos['monto_abonar']);
 
             if ($monto <= 0) {
@@ -166,24 +165,20 @@ class Creditos extends Controller
             $empresa = $this->model->getEmpresa();
             $cliente = $this->model->getCliente($idCliente);
 
-            // Usamos la nueva función del modelo para obtener el resumen completo
             $resumen = $this->model->getResumenDeudaCliente($idCliente);
 
             $nombre_impresora = NOMBRE_IMPRESORA;
             $connector = new WindowsPrintConnector($nombre_impresora);
             $printer = new Printer($connector);
 
-            # Vamos a alinear al centro lo próximo que imprimamos
             $printer->setJustification(Printer::JUSTIFY_CENTER);
 
             $printer->text($empresa['nombre'] . "\n");
             $printer->text('Nit: ' . $empresa['ruc'] . "\n");
             $printer->text('Telefono: ' . $empresa['telefono'] . "\n");
             $printer->text('Dirección: ' . strip_tags($empresa['direccion']) . "\n");
-            #La fecha también
             $printer->text(date("Y-m-d H:i:s") . "\n\n");
 
-            #Datos del cliente
             $printer->text('Datos del Cliente' . "\n");
             $printer->text('--------------------------------' . "\n");
             $printer->setJustification(Printer::JUSTIFY_LEFT);
@@ -191,7 +186,6 @@ class Creditos extends Controller
             $printer->text($cliente['identidad'] . ': ' . $cliente['num_identidad'] . "\n\n");
             $printer->text('--------------------------------' . "\n");
 
-            // AÑADIMOS LA INFORMACIÓN ADICIONAL SOLICITADA
             $printer->text('RESUMEN DE CREDITO' . "\n");
             $printer->text('--------------------------------' . "\n");
 
@@ -199,7 +193,7 @@ class Creditos extends Controller
             $printer->text("Abono Realizado:      " . MONEDA . number_format($resumen['ultimo_abono'], 2) . "\n");
 
             $printer->text('--------------------------------' . "\n");
-            $printer->setEmphasis(true); // Negrita para el restante
+            $printer->setEmphasis(true);
             $printer->text("DEUDA RESTANTE:   " . MONEDA . number_format($resumen['deuda_restante'], 2) . "\n");
             $printer->setEmphasis(false);
             $printer->text('--------------------------------' . "\n");

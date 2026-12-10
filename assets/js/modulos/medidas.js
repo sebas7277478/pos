@@ -11,7 +11,6 @@ const errorNombre = document.querySelector('#errorNombre');
 const errorNombreCorto = document.querySelector('#errorNombreCorto');
 
 document.addEventListener('DOMContentLoaded', function () {
-    //cargar datos con el plugin datatables
     tblMedidas = $('#tblMedidas').DataTable({
         ajax: {
             url: base_url + 'medidas/listar',
@@ -37,7 +36,6 @@ document.addEventListener('DOMContentLoaded', function () {
         btnAccion.textContent = 'Registrar';
         formulario.reset();
     })
-    //enviar datos
     formulario.addEventListener('submit', function (e) {
         e.preventDefault();
         errorNombre.textContent = '';

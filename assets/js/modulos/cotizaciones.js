@@ -11,7 +11,6 @@ const validez = document.querySelector('#validez');
 const errorCliente = document.querySelector('#errorCliente');
 
 document.addEventListener('DOMContentLoaded', function () {
-    //autocomplete clientes
     $("#buscarCliente").autocomplete({
         source: function (request, response) {
             $.ajax({
@@ -38,7 +37,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    //completar cotizacion
     btnAccion.addEventListener('click', async function () {
         if (!listaCarrito.length) {
             alertaPersonalizada('warning', 'CARRITO VACIO');
@@ -76,7 +74,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     })
 
-    //cargar datos con el plugin datatables
     tblHistorial = $('#tblHistorial').DataTable({
         ajax: {
             url: base_url + 'cotizaciones/listar',
@@ -102,7 +99,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
 })
 
-//cargar productos (lo llama busqueda.js cada vez que cambia el carrito)
 function mostrarProducto() {
     renderCarrito(tblNuevaCotizacion);
 }

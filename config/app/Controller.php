@@ -14,11 +14,6 @@ class Controller{
             $this->model = new $model();
         }
     }
-    /**
-     * Convierte una excepción en la respuesta JSON para el usuario.
-     * - NegocioException: se muestra el mensaje (stock insuficiente, caja cerrada...).
-     * - Cualquier otra: error técnico, se guarda en el log y el usuario ve un mensaje genérico.
-     */
     protected function respuestaError($e, $mensajeGenerico)
     {
         if ($e instanceof NegocioException) {

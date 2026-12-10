@@ -65,7 +65,6 @@
         </div>
     </div>
 </div>
-<!--end row-->
 
 <div class="row">
     <div class="col-12 col-lg-8">
@@ -144,7 +143,6 @@
         </div>
     </div>
 </div>
-<!--end row-->
 
 <div class="card radius-10">
     <div class="card-body">
@@ -201,8 +199,6 @@
     </div>
 </div>
 
-<!--end row-->
-
 <div class="row row-cols-1 row-cols-lg-2">
     <div class="col d-flex">
         <div class="card radius-10 w-100">
@@ -254,6 +250,5 @@
         </div>
     </div>
 </div>
-<!--end row-->
 
 <?php include_once 'views/templates/footer.php'; ?>

@@ -9,7 +9,6 @@ const btnRegistrarGasto = document.querySelector("#btnRegistrarGasto");
 let tblGastos, myChart;
 
 document.addEventListener("DOMContentLoaded", function () {
-  //verficar estado
   if (btnAbrirCaja) {
     const modalCaja = document.querySelector("#modalCaja");
     if (modalCaja) modalCaja.addEventListener("shown.bs.modal", () => monto_inicial.focus());
@@ -30,14 +29,12 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!res) return;
       alertaPersonalizada(res.type, res.msg);
       if (res.type == "success") {
-        // La página cambia de "abrir caja" a "caja abierta": aquí sí se recarga.
         botonCargando(btnAbrirCaja, true);
         setTimeout(() => window.location.reload(), 800);
       }
     });
   }
   if (formulario && document.querySelector("#reporteMovimiento")) {
-    //cargar datos con el plugin datatables
     $("#tblAperturaCierre").DataTable({
       destroy: true,
       ajax: {
@@ -63,7 +60,6 @@ document.addEventListener("DOMContentLoaded", function () {
       stateSave: false,
     });
 
-    //Inicializar un Editor
     ClassicEditor.create(document.querySelector("#descripcion"), {
       toolbar: {
         items: [
@@ -91,7 +87,6 @@ document.addEventListener("DOMContentLoaded", function () {
       console.error(error);
     });
 
-    //registrar gasto
     formulario.addEventListener("submit", function (e) {
       e.preventDefault();
       if (monto.value == "") {
@@ -104,7 +99,6 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     });
 
-    //cargar datos con el plugin datatables
     tblGastos = $("#tblGatos").DataTable({
       ajax: {
         url: base_url + "cajas/listarGastos",
@@ -113,7 +107,6 @@ document.addEventListener("DOMContentLoaded", function () {
       columns: [
         { data: "fecha" },
         { data: "monto" },
-        // La descripción viene del editor de texto: se muestra solo el texto.
         { data: "descripcion", render: (d, tipo) => (tipo === "display" ? escaparHtml(textoPlano(d)) : d) },
         { data: "foto" },
       ],

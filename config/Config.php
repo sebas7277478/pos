@@ -1,26 +1,4 @@
 <?php
-/*
- * Configuración del sistema.
- *
- * NO escribas aquí claves reales: este archivo está en el repositorio (que es público).
- * Los valores reales del servidor van en config/Config.local.php, que NO se sube a git
- * (está en .gitignore). Copia config/Config.local.example.php como Config.local.php y edítalo.
- *
- * Orden de prioridad de cada valor:
- *   1. Config.local.php
- *   2. Variable de entorno del servidor (solo el correo/SMTP, ver abajo)
- *   3. El valor por defecto de este archivo (pensado para desarrollo local con XAMPP)
- *
- * Correo (SMTP): la clave NO debe escribirse en ningún archivo, va en variables de entorno:
- *   POS_SMTP_HOST, POS_SMTP_USER, POS_SMTP_PASS, POS_SMTP_PORT
- * (si Config.local.php todavía define USER_SMTP / CLAVE_SMTP, esas líneas ganan: quítalas).
- * Cómo definirlas: ver migraciones/LEEME_fase4.md.
- */
-/**
- * Valor de una variable de entorno del servidor, o $defecto si no existe o está vacía.
- * Se mira getenv() y también $_SERVER/$_ENV, porque según cómo corra PHP (módulo de Apache,
- * PHP-FPM, IIS) las variables llegan por uno u otro.
- */
 if (!function_exists('variable_entorno')) {
     function variable_entorno($nombre, $defecto = '')
     {
@@ -50,6 +28,4 @@ defined('CLAVE_SMTP') || define('CLAVE_SMTP', variable_entorno('POS_SMTP_PASS', 
 defined('PUERTO_SMTP') || define('PUERTO_SMTP', (int) variable_entorno('POS_SMTP_PORT', 465));
 defined('NOMBRE_IMPRESORA') || define('NOMBRE_IMPRESORA', 'XP-80C');
 
-// Número de documento del "Consumidor final" que fija la DIAN (doce 2). Las ventas sin cliente
-// elegido se registran a este cliente; no se puede vender a crédito con él.
 defined('DOC_CLIENTE_DEFECTO') || define('DOC_CLIENTE_DEFECTO', '222222222222');

@@ -46,13 +46,11 @@ class Compras extends Controller
 
 
         $idproveedor = $datos['idProveedor'] ?? null;
-        // Serie de la factura del proveedor: si es numérica se rellena a 8 dígitos (como antes);
-        // si trae letras (ej: F-001) se guarda tal cual. Antes una serie con letras daba error 500.
         $indice = trim((string) ($datos['serie'] ?? ''));
         if (ctype_digit($indice)) {
             $serie = $this->generate_numbers((int) $indice, 1, 8)[0];
         } else {
-            $serie = mb_substr(strClean($indice), 0, 20); // columna VARCHAR(20)
+            $serie = mb_substr(strClean($indice), 0, 20);
         }
         $fecha = date('Y-m-d');
         $hora = date('H:i:s');
@@ -69,8 +67,6 @@ class Compras extends Controller
         }
 
 
-        // El modelo lee precios/nombres de la base de datos, valida la caja y el saldo
-        // y guarda compra + stock + movimientos + credito en UNA transaccion.
         try {
             $idCompra = $this->model->registrarCompraCompleta($datos['productos'], $fecha, $hora, $metodo, $serie, $idproveedor, $this->id_usuario);
             echo json_encode(['msg' => 'COMPRA GENERADA', 'type' => 'success', 'idCompra' => $idCompra]);
@@ -108,10 +104,8 @@ class Compras extends Controller
             $dompdf->setPaper('A4', 'vertical');
 
 
-            // Render the HTML as PDF
             $dompdf->render();
 
-            // Output the generated PDF to Browser
             $dompdf->stream('ticked.pdf', array('Attachment' => false));
         }
 
@@ -225,20 +219,16 @@ class Compras extends Controller
         $connector = new WindowsPrintConnector($nombre_impresora);
         $printer = new Printer($connector);
 
-        # Vamos a alinear al centro lo próximo que imprimamos
         $printer->setJustification(Printer::JUSTIFY_CENTER);
 
         $printer->text($empresa['nombre'] . "\n");
         $printer->text('Nit: ' . $empresa['ruc'] . "\n");
         $printer->text('Telefono: ' . $empresa['telefono'] . "\n");
         $printer->text('Dirección: ' . strip_tags($empresa['direccion']) . "\n");
-        #La fecha también
         $printer->text(date("Y-m-d H:i:s") . "\n\n");
 
-        #Datos del cliente
         $printer->text('Datos del Proveedor' . "\n");
         $printer->text('--------------------' . "\n");
-        /*Alinear a la izquierda para la cantidad y el nombre*/
         $printer->setJustification(Printer::JUSTIFY_LEFT);
         $printer->text('Nit' . ': ' . $compra['ruc'] . "\n");
         $printer->text('Proveedor: ' . $compra['nombre'] . "\n");
@@ -250,52 +240,28 @@ class Compras extends Controller
         $printer->text('--------------------' . "\n");
         $productos = json_decode($compra['productos'], true);
         foreach ($productos as $producto) {
-            /*Alinear a la izquierda para la cantidad y el nombre*/
             $printer->setJustification(Printer::JUSTIFY_LEFT);
             $printer->text($producto['cantidad'] . '  ' . "x" . '  ' . $producto['nombre'] . '    ');
 
-            /*Y a la derecha para el importe*/
             $printer->setJustification(Printer::JUSTIFY_RIGHT);
             $printer->text(MONEDA . number_format($producto['precio'], 2) . "\n");
         }
 
-        /*
-            Terminamos de imprimir
-            los productos, ahora va el total
-        */
         $printer->text("--------\n");
         $printer->text("TOTAL: " . MONEDA . number_format($compra['total'], 2) . "\n");
         $printer->text("--------\n\n");
-        /*
-            Podemos poner también un pie de página
-        */
         $printer->setJustification(Printer::JUSTIFY_CENTER);
         $printer->text($compra['metodo'] . "\n");
         $printer->text(strip_tags($empresa['mensaje']));
 
 
 
-        /*Alimentamos el papel 3 veces*/
         $printer->feed(3);
 
-        /*
-            Cortamos el papel. Si nuestra impresora
-            no tiene soporte para ello, no generará
-            ningún error
-        */
         $printer->cut();
 
-        /*
-            Por medio de la impresora mandamos un pulso.
-            Esto es útil cuando la tenemos conectada
-            por ejemplo a un cajón
-        */
         $printer->pulse();
 
-        /*
-            Para imprimir realmente, tenemos que "cerrar"
-            la conexión con la impresora. Recuerda incluir esto al final de todos los archivos
-        */
         $printer->close();
     }
 }

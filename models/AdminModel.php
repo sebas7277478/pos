@@ -102,7 +102,6 @@ class AdminModel extends Query
         return $this->selectAll($sql);
     }
 
-    //reporte pdf
     public function minimosProductosPDF()
     {
         $sql = "SELECT p.*, c.categoria FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id WHERE p.cantidad < 15";

@@ -18,7 +18,6 @@ const errorTelefono = document.querySelector('#errorTelefono');
 const errorDireccion = document.querySelector('#errorDireccion');
 
 document.addEventListener('DOMContentLoaded', function(){
-    //cargar datos con el plugin datatables
     tblProveedores = $('#tblProveedores').DataTable({
         ajax: {
             url: base_url + 'proveedor/listar',
@@ -40,7 +39,6 @@ document.addEventListener('DOMContentLoaded', function(){
         responsive: true,
         order: [[0, 'asc']],
     });
-    //Inicializar un Editor
     ClassicEditor
         .create(document.querySelector('#direccion'), {
             toolbar: {
@@ -62,7 +60,6 @@ document.addEventListener('DOMContentLoaded', function(){
         .catch(error => {
             console.error(error);
         });
-    //limpiar campos
     btnNuevo.addEventListener('click', function(){
         id.value = '';
         btnAccion.textContent = 'Registrar';
@@ -70,7 +67,6 @@ document.addEventListener('DOMContentLoaded', function(){
         formulario.reset();
         limpiarCampos();
     })
-    //registrar proveedores
     formulario.addEventListener('submit', function(e){
         e.preventDefault();
         limpiarCampos();

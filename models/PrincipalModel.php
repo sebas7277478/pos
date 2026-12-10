@@ -3,7 +3,6 @@ class PrincipalModel extends Query{
     public function __construct() {
         parent::__construct();
     }
-    //datos para login
     public function getDatos($correo)
     {
         $sql = "SELECT u.id, u.nombre, u.correo, u.perfil, u.clave, u.rol, u.estado, r.nombre, r.permisos FROM usuarios u INNER JOIN roles r ON u.rol = r.id WHERE u.correo = ?";
@@ -22,10 +21,6 @@ class PrincipalModel extends Query{
         return $this->save($sql, $array);
     }
 
-    /**
-     * El token del enlace NO se guarda: se guarda "sha256(token):vencimiento_unix".
-     * Quien lea la base no puede armar un enlace válido.
-     */
     public function buscarToken($hashToken)
     {
         $sql = "SELECT id, token FROM usuarios WHERE token LIKE ? AND estado = 1";
@@ -38,7 +33,6 @@ class PrincipalModel extends Query{
         return $this->save($sql, array($clave, $idUsuario));
     }
 
-    /** Cuántos eventos $evento hubo en los últimos $minutos (por IP, por IP+detalle y por detalle). */
     public function contarEventos($evento, $ip, $detalle, $minutos)
     {
         $sql = "SELECT
@@ -50,7 +44,6 @@ class PrincipalModel extends Query{
         return $this->select($sql, array($ip, $ip, $detalle, $detalle, $evento, (int) $minutos));
     }
 
-    //registrar log
     public function registrarAcceso($evento, $ip, $detalle)
     {
         $sql = "INSERT INTO acceso (evento, ip, detalle) VALUES (?,?,?)";

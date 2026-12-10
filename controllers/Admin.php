@@ -20,7 +20,6 @@ class Admin extends Controller
         }
         $this->id_usuario = $_SESSION['id_usuario'];
     }
-    //reportes graficos
     public function index()
     {
         $data['title'] = 'Panel Administrativo';
@@ -47,7 +46,6 @@ class Admin extends Controller
 
         $this->views->getView('admin', 'home', $data);
     }
-    //datos de la empres
     public function datos()
     {
         if (!verificar('configuracion')){
@@ -59,7 +57,6 @@ class Admin extends Controller
         $data['empresa'] = $this->model->getDatos();
         $this->views->getView('admin', 'index', $data);
     }
-    //modificar datos
     public function modificar()
     {
         if (!verificar('configuracion')){
@@ -115,7 +112,6 @@ class Admin extends Controller
         die();
     }
 
-    //reporte graficos
     public function comparacion($anio)
     {
         $desde = $anio . '-01-01';
@@ -155,7 +151,6 @@ class Admin extends Controller
         die();
     }
 
-    //PDF - EXCEL de top productos
     public function topProductosPdf()
     {
         ob_start();
@@ -173,10 +168,8 @@ class Admin extends Controller
 
         $dompdf->setPaper('A4', 'vertical');
 
-        // Render the HTML as PDF
         $dompdf->render();
 
-        // Output the generated PDF to Browser
         $dompdf->stream('reporte.pdf', array('Attachment' => false));
     }
 
@@ -221,14 +214,12 @@ class Admin extends Controller
             $fila++;
         }
 
-        //Generar archivo Excel
         header('Content-Type: application/vnd.ms-excel');
         header('Content-Disposition: attachment;filename="topProductos.xlsx"');
         $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
         $writer->save('php://output');
     }
 
-    //PDF - EXCEL de stock minimo
     public function stockMinimoPdf()
     {
         ob_start();
@@ -246,10 +237,8 @@ class Admin extends Controller
 
         $dompdf->setPaper('A4', 'vertical');
 
-        // Render the HTML as PDF
         $dompdf->render();
 
-        // Output the generated PDF to Browser
         $dompdf->stream('reporte.pdf', array('Attachment' => false));
     }
     public function stockMinimoExcel()
@@ -293,14 +282,12 @@ class Admin extends Controller
             $fila++;
         }
 
-        //Generar archivo Excel
         header('Content-Type: application/vnd.ms-excel');
         header('Content-Disposition: attachment;filename="stockMinimo.xlsx"');
         $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
         $writer->save('php://output');
     }
 
-    //pdf - Excel de productos recientes
     public function recientesPdf()
     {
         ob_start();
@@ -318,10 +305,8 @@ class Admin extends Controller
 
         $dompdf->setPaper('A4', 'vertical');
 
-        // Render the HTML as PDF
         $dompdf->render();
 
-        // Output the generated PDF to Browser
         $dompdf->stream('reporte.pdf', array('Attachment' => false));
     }
 
@@ -366,14 +351,12 @@ class Admin extends Controller
             $fila++;
         }
 
-        //Generar archivo Excel
         header('Content-Type: application/vnd.ms-excel');
         header('Content-Disposition: attachment;filename="productosRecientes.xlsx"');
         $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
         $writer->save('php://output');
     }
 
-    //logs de acceso
     public function logs()
     {
         if (!verificar('configuracion')){

@@ -4,7 +4,6 @@ use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\SMTP;
 use PHPMailer\PHPMailer\Exception;
 
-//Load Composer's autoloader
 require 'vendor/autoload.php';
 class Principal extends Controller
 {
@@ -18,12 +17,11 @@ class Principal extends Controller
         $data['title'] = 'Iniciar Sesion';
         $this->views->getView('principal', 'login', $data);
     }
-    // Límites contra fuerza bruta (ventana de 15 minutos)
     const MINUTOS_BLOQUEO = 15;
-    const MAX_FALLOS_IP_CORREO = 5;   // misma IP y mismo correo
-    const MAX_FALLOS_IP = 20;         // misma IP, cualquier correo
-    const MAX_FALLOS_CORREO = 30;     // mismo correo desde cualquier IP
-    const MAX_CORREOS_RECUPERAR = 5;  // pedidos de "olvidé mi contraseña" por IP
+    const MAX_FALLOS_IP_CORREO = 5;
+    const MAX_FALLOS_IP = 20;
+    const MAX_FALLOS_CORREO = 30;
+    const MAX_CORREOS_RECUPERAR = 5;
     const MINUTOS_VALIDEZ_ENLACE = 30;
 
     private function ip()
@@ -31,7 +29,6 @@ class Principal extends Controller
         return substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 50);
     }
 
-    //validar formulario de login
     public function validar()
     {
         if (!isset($_POST['correo']) || !isset($_POST['clave'])) {
@@ -59,8 +56,6 @@ class Principal extends Controller
         }
 
         $data = $this->model->getDatos($correo);
-        // Si el correo no existe se verifica igual contra un hash de relleno: la respuesta tarda
-        // lo mismo y dice lo mismo, así no se puede averiguar qué correos están registrados.
         $hash = empty($data) ? '$2y$10$.yL1S2ckkGWyt09AXmHEYu/HQnrusDOOmwZEDqyiuvjzTJuHpZR5C' : $data['clave'];
         $claveOk = password_verify($clave, $hash) && !empty($data);
 
@@ -72,7 +67,6 @@ class Principal extends Controller
             $this->responder(array('msg' => 'USUARIO INACTIVO', 'type' => 'warning'));
         }
 
-        // Nueva identidad de sesión al entrar (evita que alguien fije un id de sesión de antemano).
         session_regenerate_id(true);
         $_SESSION['permisos'] = json_decode($data['permisos'], true);
         $_SESSION['id_usuario'] = $data['id'];
@@ -99,7 +93,6 @@ class Principal extends Controller
         $this->views->getView('usuarios', 'forgot', $data);
     }
 
-    /** Devuelve el usuario dueño de un token de enlace si es válido y no venció; si no, null. */
     private function usuarioDelToken($token)
     {
         $token = (string) $token;
@@ -141,7 +134,6 @@ class Principal extends Controller
         }
         $this->model->registrarAcceso('Recuperar clave', $ip, mb_substr(mb_strtolower($correo), 0, 100));
 
-        // Misma respuesta exista o no el correo (no revela qué correos están registrados).
         $respuestaGenerica = array(
             'msg' => 'SI EL CORREO ESTÁ REGISTRADO, RECIBIRÁ UN ENLACE VÁLIDO POR ' . self::MINUTOS_VALIDEZ_ENLACE . ' MINUTOS',
             'type' => 'success',
@@ -151,7 +143,7 @@ class Principal extends Controller
             $this->responder($respuestaGenerica);
         }
 
-        $token = bin2hex(random_bytes(32)); // 64 caracteres, imposible de adivinar
+        $token = bin2hex(random_bytes(32));
         $vence = time() + self::MINUTOS_VALIDEZ_ENLACE * 60;
         if ($this->model->registrarToken(hash('sha256', $token) . ':' . $vence, $correo) != 1) {
             $this->responder(array('msg' => 'ERROR AL REGISTRAR EL TOKEN', 'type' => 'error'));
@@ -167,7 +159,7 @@ class Principal extends Controller
             $mail->Password   = CLAVE_SMTP;
             $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
             $mail->Port       = PUERTO_SMTP;
-            $mail->Timeout    = 20; // segundos: si el servidor de correo no responde, se avisa en vez de quedar colgado
+            $mail->Timeout    = 20;
 
             $mail->setFrom(USER_SMTP, TITLE);
             $mail->addAddress($correo);
@@ -210,7 +202,6 @@ class Principal extends Controller
             $this->responder(array('msg' => 'LAS CONTRASEÑAS NO COINCIDEN', 'type' => 'warning'));
         }
         $hash = password_hash($nueva, PASSWORD_DEFAULT);
-        // Al guardar se borra el token: el enlace no se puede volver a usar.
         if ($this->model->modificarClave($hash, $usuario['id']) == 1) {
             $this->responder(array('msg' => 'CONTRASEÑA MODIFICADA', 'type' => 'success'));
         }

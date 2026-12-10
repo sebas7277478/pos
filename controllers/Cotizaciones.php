@@ -82,7 +82,6 @@ class Cotizaciones extends Controller
 
         if ($tipo == 'ticked') {
             $this->impresionDirecta($idCotizacion);
-           // $dompdf->setPaper(array(0, 0, 130, 841), 'portrait');
         } else {
             $data['title'] = 'Reporte';
             $data['empresa'] = $this->model->getEmpresa();
@@ -100,10 +99,8 @@ class Cotizaciones extends Controller
             $dompdf->setOptions($options);
             $dompdf->loadHtml($html);
             $dompdf->setPaper('A4', 'vertical');
-            // Render the HTML as PDF
             $dompdf->render();
 
-            // Output the generated PDF to Browser
             $dompdf->stream('reporte.pdf', array('Attachment' => false));
         }
 
@@ -127,20 +124,16 @@ class Cotizaciones extends Controller
         $connector = new WindowsPrintConnector($nombre_impresora);
         $printer = new Printer($connector);
 
-        # Vamos a alinear al centro lo próximo que imprimamos
         $printer->setJustification(Printer::JUSTIFY_CENTER);
 
         $printer->text($empresa['nombre'] . "\n");
         $printer->text('Nit: ' . $empresa['ruc'] . "\n");
         $printer->text('Telefono: ' . $empresa['telefono'] . "\n");
         $printer->text('Dirección: ' . strip_tags($empresa['direccion']) . "\n");
-        #La fecha también
         $printer->text(date("Y-m-d H:i:s") . "\n\n");
 
-        #Datos del cliente
         $printer->text('Datos del Cliente' . "\n");
         $printer->text('--------------------' . "\n");
-        /*Alinear a la izquierda para la cantidad y el nombre*/
         $printer->setJustification(Printer::JUSTIFY_LEFT);
         $printer->text($data['cotizacion']['identidad'] . ': ' . $data['cotizacion']['num_identidad'] . "\n\n");
         
@@ -149,54 +142,30 @@ class Cotizaciones extends Controller
         $printer->text('--------------------' . "\n");
         $productos = json_decode($data['cotizacion']['productos'], true);
         foreach ($productos as $producto) {
-            /*Alinear a la izquierda para la cantidad y el nombre*/
             $printer->setJustification(Printer::JUSTIFY_LEFT);
             $printer->text($producto['cantidad'] . '  ' . "x" . '  ' . $producto['nombre'] . '    ');
 
-            /*Y a la derecha para el importe*/
             $printer->setJustification(Printer::JUSTIFY_RIGHT);
             $printer->text(MONEDA . number_format($producto['precio'], 2) . "\n");
         }
 
-        /*
-            Terminamos de imprimir
-            los productos, ahora va el total
-        */
         $printer->text("--------\n");
         $printer->text("Descuento: " . MONEDA . number_format($data['cotizacion']['descuento'], 2) . "\n");
         $printer->text("--------\n");
         $printer->text("TOTAL: " . MONEDA . number_format($data['cotizacion']['total'] - $data['cotizacion']['descuento'], 2) . "\n\n");
         $printer->text("--------\n");
-        /*
-            Podemos poner también un pie de página
-        */
         $printer->setJustification(Printer::JUSTIFY_CENTER);
         $printer->text($data['cotizacion']['metodo'] . "\n");
         $printer->text(strip_tags($empresa['mensaje']));
 
 
 
-        /*Alimentamos el papel 3 veces*/
         $printer->feed(3);
 
-        /*
-            Cortamos el papel. Si nuestra impresora
-            no tiene soporte para ello, no generará
-            ningún error
-        */
         $printer->cut();
 
-        /*
-            Por medio de la impresora mandamos un pulso.
-            Esto es útil cuando la tenemos conectada
-            por ejemplo a un cajón
-        */
         $printer->pulse();
 
-        /*
-            Para imprimir realmente, tenemos que "cerrar"
-            la conexión con la impresora. Recuerda incluir esto al final de todos los archivos
-        */
         $printer->close();
     }
 }

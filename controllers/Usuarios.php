@@ -48,7 +48,6 @@ class Usuarios extends Controller
         echo json_encode($data, JSON_UNESCAPED_UNICODE);
         die();
     }
-    //metodo para registrar y modificar
     public function registrar()
     {
         if (!verificar('usuarios')){
@@ -82,7 +81,6 @@ class Usuarios extends Controller
 
                 if ($id == '') {
                     $hash = password_hash($clave, PASSWORD_DEFAULT);
-                    //verificar si existe los datos
                     $verificarCorreo = $this->model->getValidar('correo', $correo, 'registrar', 0);
                     if (empty($verificarCorreo)) {
                         $verificarTel = $this->model->getValidar('telefono', $telefono, 'registrar', 0);
@@ -108,7 +106,6 @@ class Usuarios extends Controller
                         $res = array('msg' => 'EL CORREO DEBE SER ÚNICO', 'type' => 'warning');
                     }
                 } else {
-                    //verificar si existe los datos
                     $verificarCorreo = $this->model->getValidar('correo', $correo, 'modificar', $id);
                     if (empty($verificarCorreo)) {
                         $verificarTel = $this->model->getValidar('telefono', $telefono, 'modificar', $id);
@@ -141,7 +138,6 @@ class Usuarios extends Controller
         echo json_encode($res, JSON_UNESCAPED_UNICODE);
         die();
     }
-    //metodo para eliminar registro
     public function eliminar($id)
     {
         if (!verificar('usuarios')){
@@ -175,7 +171,6 @@ class Usuarios extends Controller
         echo json_encode($data, JSON_UNESCAPED_UNICODE);
         die();
     }
-    //vista inactivos
     public function inactivos()
     {
         if (!verificar('usuarios')){
@@ -206,7 +201,6 @@ class Usuarios extends Controller
         echo json_encode($data, JSON_UNESCAPED_UNICODE);
         die();
     }
-    //metodo para eliminar registro
     public function restaurar($id)
     {
         if (!verificar('usuarios')){
@@ -231,7 +225,6 @@ class Usuarios extends Controller
         die();
     }
 
-    //perfil
     public function profile()
     {
         $data['title'] = 'Datos del usuario';
@@ -264,14 +257,11 @@ class Usuarios extends Controller
 
         $verificarPerfil = $this->model->editar($this->id_usuario);
         $destino = $verificarPerfil['perfil'];
-        // La foto anterior se borra solo después de guardar la nueva (antes se borraba primero
-        // y, si algo fallaba, el usuario quedaba sin foto).
         $perfilAnterior = (!empty($destino) && strpos($destino, 'assets/images/perfil/') === 0
             && stripos(basename($destino), 'default') !== 0)
             ? 'assets/images/perfil/' . basename($destino) : '';
 
         if (!empty($name)) {
-            // Nombre sin datos del usuario (antes llevaba el correo dentro de la ruta).
             $perfil = date('YmdHis') . '_' . (int) $this->id_usuario . '_' . bin2hex(random_bytes(3)) . '.jpg';
             $destino = 'assets/images/perfil/' . $perfil;
         }

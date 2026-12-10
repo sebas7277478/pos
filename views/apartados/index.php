@@ -73,13 +73,11 @@
                     </div>
 
                     <div class="col-md-12">
-                        <!-- input para buscar codigo -->
                         <div class="input-group mb-2" id="containerCodigo">
                             <span class="input-group-text"><i class="fas fa-search"></i></span>
                             <input class="form-control" type="text" id="buscarProductoCodigo" placeholder="Ingrese Barcode - Enter" autocomplete="off">
                         </div>
 
-                        <!-- input para buscar nombre -->
                         <div class="input-group d-none mb-2" id="containerNombre">
                             <span class="input-group-text"><i class="fas fa-search"></i></span>
                             <input class="form-control" type="text" id="buscarProductoNombre" placeholder="Buscar Producto" autocomplete="off">

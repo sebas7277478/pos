@@ -98,7 +98,7 @@ class Cajas extends Controller
         if (!empty($_FILES['foto']) && $_FILES['foto']['error'] !== UPLOAD_ERR_NO_FILE) {
             $foto = $_FILES['foto'];
             $allowed = ['image/jpeg', 'image/jpg', 'image/png'];
-            $maxSize = 2 * 1024 * 1024; // 2MB
+            $maxSize = 2 * 1024 * 1024;
 
             if ($foto['error'] !== UPLOAD_ERR_OK) {
                 http_response_code(400);
@@ -144,7 +144,6 @@ class Cajas extends Controller
                 echo json_encode(['msg' => 'ERROR AL REGISTRAR GASTOS', 'type' => 'error']);
             }
         } catch (Throwable $e) {
-            // si no se pudo guardar, no dejamos la foto huerfana
             if ($destino && file_exists(__DIR__ . '/../' . $destinoRel)) {
                 @unlink(__DIR__ . '/../' . $destinoRel);
             }
@@ -178,7 +177,6 @@ class Cajas extends Controller
 
     public function getDatos()
     {
-        // Totales de la caja ABIERTA del usuario, calculados por id_caja
         $t = $this->model->getTotalesUsuario($this->id_usuario);
         $egresos = $t['egresos'];
         $ingresos = $t['ingresos'];
@@ -226,8 +224,6 @@ class Cajas extends Controller
     {
         header('Content-Type: application/json; charset=utf-8');
         try {
-            // Todo el cierre (totales + cierre + marcar movimientos) ocurre en una
-            // sola transaccion con la caja bloqueada.
             $this->model->cerrarCaja($this->id_usuario, date('Y-m-d H:i:s'));
             echo json_encode(['msg' => 'CAJA CERRADA', 'type' => 'success']);
         } catch (Throwable $e) {
@@ -251,8 +247,6 @@ class Cajas extends Controller
             echo 'Pagina no Encontrada';
             exit;
         }
-        // monto_final guarda el SALDO de la caja (inicial + ingresos - egresos),
-        // por eso los ingresos se obtienen despejando.
         $saldoFinal = (float) $datos['monto_final'];
         $egresos = (float) $datos['egresos'];
         $inicial = (float) $datos['monto_inicial'];

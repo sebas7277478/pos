@@ -1,6 +1,5 @@
 let tblProveedores;
 document.addEventListener('DOMContentLoaded', function(){
-    //cargar datos con el plugin datatables
     tblProveedores = $('#tblProveedores').DataTable({
         ajax: {
             url: base_url + 'proveedor/listarInactivos',
