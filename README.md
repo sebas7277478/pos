@@ -51,7 +51,7 @@ controllers/         Un controlador por módulo (Ventas, Cajas, Productos, ...)
 models/              Acceso a datos con consultas parametrizadas
 views/               Plantillas por módulo
 assets/js/modulos/   JavaScript de cada pantalla
-migraciones/         Esquema inicial, migraciones SQL y notas de cada fase
+migraciones/         Base de datos final (sistema.sql), migraciones SQL y notas de cada fase
 ```
 
 Las rutas siguen el patrón `/controlador/método/parámetros`, por ejemplo `/ventas/registrarVenta` o `/productos/editar/15`.
@@ -72,12 +72,13 @@ El proyecto pasó por varias fases de endurecimiento, documentadas en [`migracio
 **Requisitos:** Apache con `mod_rewrite` y `AllowOverride All`, PHP 7.3 o superior con las extensiones `pdo_mysql`, `gd`, `mbstring`, `zip` y `xml`, y MySQL o MariaDB.
 
 1. Copia el proyecto en la carpeta web del servidor, por ejemplo `htdocs/pos-master`.
-2. Crea la base de datos e importa la estructura inicial (incluye permisos, roles y datos genéricos del negocio):
+2. Importa la base de datos final. El script crea la base `sistema` y trae las tablas, los permisos, los roles, los datos genéricos del negocio y el cliente Consumidor final; se puede repetir sin borrar datos:
 
    ```bash
-   mysql -u root -p -e "CREATE DATABASE sistema CHARACTER SET utf8mb4"
-   mysql -u root -p sistema < migraciones/estructura.sql
+   mysql -u root -p < migraciones/sistema.sql
    ```
+
+   También puedes importarlo desde phpMyAdmin.
 
 3. Crea tu configuración local (este archivo no se sube a git):
 
