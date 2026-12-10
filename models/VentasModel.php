@@ -10,6 +10,26 @@ class VentasModel extends Operaciones
         $sql = "SELECT precio_compra FROM productos WHERE id = ?";
         return $this->select($sql, [$id]);
     }
+    /**
+     * Id del cliente "Consumidor final" (DIAN: documento 222222222222).
+     * Si todavía no existe, lo crea (migraciones/migracion_fase4.sql lo crea de antemano).
+     */
+    public function getClientePorDefecto()
+    {
+        $cliente = $this->select("SELECT id FROM clientes WHERE num_identidad = ? ORDER BY id LIMIT 1", [DOC_CLIENTE_DEFECTO]);
+        if (!empty($cliente['id'])) {
+            return (int) $cliente['id'];
+        }
+        $id = $this->insertar(
+            "INSERT INTO clientes (identidad, num_identidad, nombre, telefono, correo, direccion) VALUES (?,?,?,?,?,?)",
+            ['NIT', DOC_CLIENTE_DEFECTO, 'CONSUMIDOR FINAL', '0000000000', null, 'NO APLICA']
+        );
+        if ($id <= 0) {
+            throw new Exception('No se pudo crear el cliente Consumidor final');
+        }
+        return (int) $id;
+    }
+
     public function getVenta($idVenta)
     {
         $sql = "SELECT v.*, c.identidad, c.num_identidad, c.nombre, c.telefono, c.correo, c.direccion FROM ventas v INNER JOIN clientes c ON v.id_cliente = c.id WHERE v.id = ?";
@@ -85,6 +105,25 @@ class VentasModel extends Operaciones
                 throw new NegocioException('METODO DE PAGO NO VALIDO');
             }
 
+            // Cliente: si no se eligió ninguno, la venta va al "Consumidor final" de la DIAN.
+            // A crédito siempre hace falta un cliente real (a quien cobrarle), se valida AQUÍ
+            // y no solo en la pantalla.
+            $idCliente = (int) ($datosVenta['idCliente'] ?? 0);
+            $esConsumidorFinal = true;
+            if ($idCliente > 0) {
+                $cliente = $this->select("SELECT id, num_identidad FROM clientes WHERE id = ?", [$idCliente]);
+                if (empty($cliente)) {
+                    throw new NegocioException('EL CLIENTE NO EXISTE');
+                }
+                $esConsumidorFinal = ((string) $cliente['num_identidad'] === DOC_CLIENTE_DEFECTO);
+            }
+            if ($metodo === 'CREDITO' && $esConsumidorFinal) {
+                throw new NegocioException('PARA VENDER A CRÉDITO SELECCIONE EL CLIENTE');
+            }
+            if ($idCliente <= 0) {
+                $idCliente = $this->getClientePorDefecto();
+            }
+
             // Carrito normalizado: productos repetidos se juntan y se ordenan por id
             $lista = self::normalizarCarrito($productos);
             $total = 0;
@@ -103,7 +142,7 @@ class VentasModel extends Operaciones
             // 1. Cabecera. La serie se asigna con el propio id => nunca se repite.
             $idVenta = $this->insertar(
                 "INSERT INTO ventas (productos, total, metodo, serie, descuento, pago, id_cliente, id_usuario, fecha, hora, id_caja) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                ['[]', $total, $metodo, '', $descuento, $pago, $datosVenta['idCliente'], $idUsuario, date('Y-m-d'), date('H:i:s'), $caja['id']]
+                ['[]', $total, $metodo, '', $descuento, $pago, $idCliente, $idUsuario, date('Y-m-d'), date('H:i:s'), $caja['id']]
             );
             if ($idVenta <= 0) {
                 throw new Exception('No se pudo insertar la venta');

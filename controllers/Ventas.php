@@ -52,8 +52,10 @@ class Ventas extends Controller
             echo json_encode(['msg' => 'CARRITO VACÍO', 'type' => 'warning']);
             return;
         }
-        if (empty($datos['idCliente']) || !is_numeric($datos['idCliente'])) {
-            echo json_encode(['msg' => 'EL CLIENTE ES REQUERIDO', 'type' => 'warning']);
+        // Sin cliente elegido (vacío) la venta se registra al "Consumidor final" (DIAN 222222222222);
+        // eso lo resuelve el modelo. Lo que no se acepta es un id que no sea un número.
+        if (!empty($datos['idCliente']) && !is_numeric($datos['idCliente'])) {
+            echo json_encode(['msg' => 'CLIENTE NO VÁLIDO', 'type' => 'warning']);
             return;
         }
 
@@ -69,7 +71,7 @@ class Ventas extends Controller
         $datosVenta = [
             'metodo' => $datos['metodo'] ?? '',
             'descuento' => !empty($datos['descuento']) ? $datos['descuento'] : 0,
-            'idCliente' => (int) $datos['idCliente'],
+            'idCliente' => !empty($datos['idCliente']) ? (int) $datos['idCliente'] : 0,
             'pago' => $datos['pago'] ?? 0
         ];
 

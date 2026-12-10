@@ -18,7 +18,8 @@ const serieVenta = document.querySelector("#serieVenta");
 const btnExcel = document.querySelector("#btnExcel");
 const pagoRapido = document.querySelector("#pagoRapido");
 
-const ID_CLIENTE_GENERICO = "1";
+// Sin cliente elegido el id va vacío y el servidor vende al "Consumidor final" (DIAN 222222222222).
+const ID_CLIENTE_GENERICO = "";
 
 document.addEventListener("DOMContentLoaded", function () {
   //autocomplete clientes
@@ -46,9 +47,13 @@ document.addEventListener("DOMContentLoaded", function () {
       idCliente.value = ui.item.id;
     },
   });
-  // Si se borra el nombre del cliente, se vuelve al cliente genérico.
+  // Si se edita o se borra el nombre, se descarta el cliente elegido y se vuelve al
+  // consumidor final (así el texto del buscador nunca queda con el id de otro cliente).
   buscarCliente.addEventListener("input", function () {
-    if (this.value.trim() === "") limpiarCliente();
+    idCliente.value = ID_CLIENTE_GENERICO;
+    telefonoCliente.value = "";
+    direccionCliente.innerHTML = '<i class="fas fa-home"></i>';
+    if (this.value.trim() === "") errorCliente.textContent = "";
   });
 
   //completar venta

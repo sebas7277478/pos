@@ -94,6 +94,11 @@ class Clientes extends Controller
                         $res = array('msg' => 'LA IDENTIDAD DEBE SER UNICO', 'type' => 'warning');
                     }
                 } else {
+                    $actual = $this->model->editar($id);
+                    if (!empty($actual) && (string) $actual['num_identidad'] === DOC_CLIENTE_DEFECTO && $num_identidad !== DOC_CLIENTE_DEFECTO) {
+                        echo json_encode(array('msg' => 'EL DOCUMENTO DEL CONSUMIDOR FINAL NO SE PUEDE CAMBIAR', 'type' => 'warning'), JSON_UNESCAPED_UNICODE);
+                        die();
+                    }
                     $verificarIdentidad = $this->model->getValidar('num_identidad', $num_identidad, 'actualizar', $id);
                     if (empty($verificarIdentidad)) {
                         $verificarTelefono = $this->model->getValidar('telefono', $telefono, 'actualizar', $id);
@@ -142,6 +147,11 @@ class Clientes extends Controller
             exit;
         }
         if (isset($_GET) && is_numeric($idCliente)) {
+            $cliente = $this->model->editar($idCliente);
+            if (!empty($cliente) && (string) $cliente['num_identidad'] === DOC_CLIENTE_DEFECTO) {
+                echo json_encode(array('msg' => 'EL CONSUMIDOR FINAL NO SE PUEDE DAR DE BAJA', 'type' => 'warning'), JSON_UNESCAPED_UNICODE);
+                die();
+            }
             $data = $this->model->eliminar(0, $idCliente);
             if ($data > 0) {
                 $res = array('msg' => 'CLIENTE DADO DE BAJA', 'type' => 'success');

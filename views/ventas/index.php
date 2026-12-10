@@ -86,9 +86,9 @@
                     <div class="col-md-4">
                         <label>Buscar Cliente</label>
                         <div class="input-group mb-2">
-                            <input type="hidden" id="idCliente" value="1">
+                            <input type="hidden" id="idCliente" value="">
                             <span class="input-group-text"><i class="fas fa-search"></i></span>
-                            <input class="form-control" type="text" id="buscarCliente" placeholder="Buscar Cliente">
+                            <input class="form-control" type="text" id="buscarCliente" placeholder="Buscar cliente (vacío = Consumidor final)">
                         </div>
 
                         <span class="text-danger fw-bold mb-2" id="errorCliente"></span>

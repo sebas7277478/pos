@@ -12,8 +12,8 @@ define('USER', 'pos_app');
 define('PASS', 'una-clave-larga-y-unica');
 define('DBNAME', 'sistema');
 
-// Correo (Gmail: usar una "contraseña de aplicación", no la clave de la cuenta)
-define('USER_SMTP', 'tu-correo@gmail.com');
-define('CLAVE_SMTP', 'contraseña-de-aplicacion');
+// Correo (SMTP): NO se configura aquí. La clave va en variables de entorno del servidor
+// (POS_SMTP_HOST, POS_SMTP_USER, POS_SMTP_PASS, POS_SMTP_PORT). Ver migraciones/LEEME_fase4.md.
+// Si defines USER_SMTP / CLAVE_SMTP en este archivo, ganan sobre las variables de entorno.
 
 define('NOMBRE_IMPRESORA', 'XP-80C');
