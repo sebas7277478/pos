@@ -39,7 +39,7 @@
                     <div>
                         <p class="mb-0 text-secondary">Total Proveedores</p>
                         <h4 class="my-1 text-info"><?php echo $data['proveedores']['total']; ?></h4>
-                        <a class="mb-0 font-13" href="<?php echo BASE_URL . 'proveedores'; ?>">Detalle</a>
+                        <a class="mb-0 font-13" href="<?php echo BASE_URL . 'proveedor'; ?>">Detalle</a>
                     </div>
                     <div class="widgets-icons-2 rounded-circle bg-gradient-ohhappiness text-white ms-auto">
                         <i class='fas fa-home'></i>
