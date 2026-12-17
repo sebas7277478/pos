@@ -35,6 +35,9 @@
                             <label class="btn btn-primary">
                                 <input type="checkbox" id="impresion_directa"> Impresión Directa
                             </label>
+                            <label class="btn btn-outline-primary" title="Imprime el ticket con la impresora instalada en ESTE computador (ideal para la segunda caja)">
+                                <input type="checkbox" id="impresion_navegador"> Imprimir en este PC
+                            </label>
                         </div>
                     </div>
                 </div>
