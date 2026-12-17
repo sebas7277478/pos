@@ -40,6 +40,24 @@ class AdminModel extends Query
         return $this->select($sql);
     }
 
+    // "Total Clientes" no cuenta al CONSUMIDOR FINAL (cliente generico de las ventas sin cliente).
+    public function totalClientes()
+    {
+        $sql = "SELECT COUNT(*) AS total FROM clientes WHERE estado = 1 AND num_identidad <> ?";
+        return $this->select($sql, array(DOC_CLIENTE_DEFECTO));
+    }
+
+    // $id_usuario = null: sin filtro (administradores y supervisores ven todo el negocio).
+    private function filtroUsuario($id_usuario)
+    {
+        return $id_usuario === null ? '' : ' AND id_usuario = ?';
+    }
+
+    private function paramsFecha($desde, $hasta, $id_usuario)
+    {
+        return $id_usuario === null ? array($desde, $hasta) : array($desde, $hasta, $id_usuario);
+    }
+
     public function calcularVentasCompras($table, $desde, $hasta, $id_usuario)
     {
         $this->validarTabla($table);
@@ -55,26 +73,26 @@ class AdminModel extends Query
         SUM(IF(MONTH(fecha) = 10, total, 0)) AS oct,
         SUM(IF(MONTH(fecha) = 11, total, 0)) AS nov,
         SUM(IF(MONTH(fecha) = 12, total, 0)) AS dic 
-        FROM $table WHERE fecha BETWEEN ? AND ? AND id_usuario = ?";
-        return $this->select($sql, array($desde, $hasta, $id_usuario));
+        FROM $table WHERE fecha BETWEEN ? AND ? AND estado = 1" . $this->filtroUsuario($id_usuario);
+        return $this->select($sql, $this->paramsFecha($desde, $hasta, $id_usuario));
     }
 
     public function totalVentasCompras($table, $desde, $hasta, $id_usuario)
     {
         $this->validarTabla($table);
-        $sql = "SELECT COUNT(*) AS total FROM $table WHERE fecha BETWEEN ? AND ? AND estado = 1 AND id_usuario = ?";
-        return $this->select($sql, array($desde, $hasta, $id_usuario));
+        $sql = "SELECT COUNT(*) AS total FROM $table WHERE fecha BETWEEN ? AND ? AND estado = 1" . $this->filtroUsuario($id_usuario);
+        return $this->select($sql, $this->paramsFecha($desde, $hasta, $id_usuario));
     }
 
     public function topProductos($cantidad)
     {
-        $sql = "SELECT p.*, c.categoria FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id ORDER BY p.ventas DESC LIMIT " . intval($cantidad);
+        $sql = "SELECT p.*, c.categoria FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id WHERE p.estado = 1 ORDER BY p.ventas DESC, p.id ASC LIMIT " . intval($cantidad);
         return $this->selectAll($sql);
     }
 
     public function nuevosProductos($cantidad)
     {
-        $sql = "SELECT p.*, c.categoria FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id ORDER BY p.id DESC LIMIT " . intval($cantidad);
+        $sql = "SELECT p.*, c.categoria FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id WHERE p.estado = 1 ORDER BY p.id DESC LIMIT " . intval($cantidad);
         return $this->selectAll($sql);
     }
 
@@ -92,19 +110,19 @@ class AdminModel extends Query
         SUM(IF(MONTH(fecha) = 10, monto, 0)) AS oct,
         SUM(IF(MONTH(fecha) = 11, monto, 0)) AS nov,
         SUM(IF(MONTH(fecha) = 12, monto, 0)) AS dic 
-        FROM gastos WHERE fecha BETWEEN ? AND ? AND id_usuario = ?";
-        return $this->select($sql, array($desde, $hasta, $id_usuario));
+        FROM gastos WHERE fecha BETWEEN ? AND ?" . $this->filtroUsuario($id_usuario);
+        return $this->select($sql, $this->paramsFecha($desde, $hasta, $id_usuario));
     }
 
     public function minimosProductos()
     {
-        $sql = "SELECT descripcion, cantidad FROM productos WHERE cantidad < 15 LIMIT 4";
+        $sql = "SELECT descripcion, cantidad FROM productos WHERE estado = 1 AND cantidad < 15 ORDER BY cantidad ASC, id ASC LIMIT 4";
         return $this->selectAll($sql);
     }
 
     public function minimosProductosPDF()
     {
-        $sql = "SELECT p.*, c.categoria FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id WHERE p.cantidad < 15";
+        $sql = "SELECT p.*, c.categoria FROM productos p INNER JOIN categorias c ON p.id_categoria = c.id WHERE p.estado = 1 AND p.cantidad < 15 ORDER BY p.cantidad ASC, p.id ASC";
         return $this->selectAll($sql);
     }
 
