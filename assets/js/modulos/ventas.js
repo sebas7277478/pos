@@ -9,6 +9,7 @@ const errorCliente = document.querySelector("#errorCliente");
 const descuento = document.querySelector("#descuento");
 const metodo = document.querySelector("#metodo");
 const impresion_directa = document.querySelector("#impresion_directa");
+const impresion_navegador = document.querySelector("#impresion_navegador");
 
 const pagar_con = document.querySelector("#pagar_con");
 const totalPagarHidden = document.querySelector("#totalPagarHidden");
@@ -21,6 +22,25 @@ const pagoRapido = document.querySelector("#pagoRapido");
 const ID_CLIENTE_GENERICO = "";
 
 document.addEventListener("DOMContentLoaded", function () {
+  // "Imprimir en este PC": se recuerda en este navegador (cada computador de caja tiene su propia preferencia).
+  // Es excluyente con "Impresión Directa" (la del servidor) para no imprimir el ticket dos veces.
+  try {
+    if (impresion_navegador && localStorage.getItem("pos_imprimir_en_este_pc") === "1") impresion_navegador.checked = true;
+  } catch (e) {}
+  if (impresion_navegador) {
+    impresion_navegador.addEventListener("change", () => {
+      if (impresion_navegador.checked && impresion_directa) impresion_directa.checked = false;
+      try { localStorage.setItem("pos_imprimir_en_este_pc", impresion_navegador.checked ? "1" : "0"); } catch (e) {}
+    });
+  }
+  if (impresion_directa) {
+    impresion_directa.addEventListener("change", () => {
+      if (impresion_directa.checked && impresion_navegador) {
+        impresion_navegador.checked = false;
+        try { localStorage.setItem("pos_imprimir_en_este_pc", "0"); } catch (e) {}
+      }
+    });
+  }
   $("#buscarCliente").autocomplete({
     delay: 300,
     source: function (request, response) {
@@ -237,7 +257,7 @@ async function completarVenta() {
     metodo: metodo.value,
     descuento: valorDescuento,
     pago: pago,
-    impresion: impresion_directa.checked,
+    impresion: impresion_directa.checked && !(impresion_navegador && impresion_navegador.checked),
   };
 
   const res = await apiPost(base_url + "ventas/registrarVenta", datos, { boton: btnAccion });
@@ -262,10 +282,24 @@ async function completarVenta() {
   if (res.siguienteSerie && serieVenta) serieVenta.value = res.siguienteSerie;
   if (tblHistorial) tblHistorial.ajax.reload(null, false);
 
-  if (!impresion_directa.checked) {
+  if (impresion_navegador && impresion_navegador.checked) {
+    imprimirEnEstePC(res.idVenta);
+  } else if (!impresion_directa.checked) {
     await verReporte(res.idVenta);
   }
   setTimeout(() => inputBuscarCodigo.focus(), 50);
+}
+
+// Carga el ticket en un marco oculto; el propio ticket llama a window.print() al cargar.
+function imprimirEnEstePC(idVenta) {
+  let marco = document.getElementById("marcoTicket");
+  if (!marco) {
+    marco = document.createElement("iframe");
+    marco.id = "marcoTicket";
+    marco.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+    document.body.appendChild(marco);
+  }
+  marco.src = base_url + "ventas/ticketNavegador/" + idVenta + "?t=" + Date.now();
 }
 
 async function verReporte(idVenta) {
@@ -341,3 +375,4 @@ function limpiarCamposVenta() {
   pagar_con.classList.remove("is-invalid");
   cambio.classList.remove("is-invalid");
 }
+
