@@ -20,12 +20,20 @@ class Admin extends Controller
         }
         $this->id_usuario = $_SESSION['id_usuario'];
     }
+
+    // Administradores y supervisores (ROLES_VER_TODO) ven las cifras de todos los usuarios;
+    // el resto, solo las propias. Devuelve null cuando no hay que filtrar.
+    private function usuarioParaCifras()
+    {
+        $rol = (int) ($_SESSION['rol'] ?? 0);
+        return in_array($rol, ROLES_VER_TODO, true) ? null : $this->id_usuario;
+    }
     public function index()
     {
         $data['title'] = 'Panel Administrativo';
         $data['script'] = 'index.js';
         $data['usuarios'] = $this->model->getTotales('usuarios');
-        $data['clientes'] = $this->model->getTotales('clientes');
+        $data['clientes'] = $this->model->totalClientes();
         $data['proveedores'] = $this->model->getTotales('proveedor');
         $data['productos'] = $this->model->getTotales('productos');
         $data['top'] = $this->model->topProductos(4);
@@ -112,16 +120,24 @@ class Admin extends Controller
         die();
     }
 
+    // El anio llega por la URL: se acepta solo un entero razonable; si no, el anio actual.
+    private function anioValido($anio)
+    {
+        $anio = (int) $anio;
+        return ($anio >= 2000 && $anio <= 2100) ? $anio : (int) date('Y');
+    }
+
     public function comparacion($anio)
     {
+        $anio = $this->anioValido($anio);
         $desde = $anio . '-01-01';
         $hasta = $anio . '-12-31';
 
-        $data['venta'] = $this->model->calcularVentasCompras('ventas', $desde, $hasta, $this->id_usuario);
-        $data['compra'] = $this->model->calcularVentasCompras('compras', $desde, $hasta, $this->id_usuario);
+        $data['venta'] = $this->model->calcularVentasCompras('ventas', $desde, $hasta, $this->usuarioParaCifras());
+        $data['compra'] = $this->model->calcularVentasCompras('compras', $desde, $hasta, $this->usuarioParaCifras());
 
-        $data['totalVentas'] = $this->model->totalVentasCompras('ventas', $desde, $hasta, $this->id_usuario);
-        $data['totalCompras'] = $this->model->totalVentasCompras('compras', $desde, $hasta, $this->id_usuario);
+        $data['totalVentas'] = $this->model->totalVentasCompras('ventas', $desde, $hasta, $this->usuarioParaCifras());
+        $data['totalCompras'] = $this->model->totalVentasCompras('compras', $desde, $hasta, $this->usuarioParaCifras());
 
         echo json_encode($data);
         die();
@@ -136,10 +152,11 @@ class Admin extends Controller
 
     public function gastos($anio)
     {
+        $anio = $this->anioValido($anio);
         $desde = $anio . '-01-01';
         $hasta = $anio . '-12-31';
 
-        $data = $this->model->calcularGatos($desde, $hasta, $this->id_usuario);
+        $data = $this->model->calcularGatos($desde, $hasta, $this->usuarioParaCifras());
         echo json_encode($data);
         die();
     }
@@ -402,3 +419,4 @@ class Admin extends Controller
         $this->views->getView('admin', 'permisos', $data);
     }
 }
+
