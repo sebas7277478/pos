@@ -189,6 +189,19 @@ class Ventas extends Controller
     }
 
 
+    // Ticket para imprimir desde el navegador del computador de la caja (no usa la impresora del servidor).
+    public function ticketNavegador($idVenta)
+    {
+        $data['venta'] = $this->model->getVenta((int) $idVenta);
+        if (empty($data['venta'])) {
+            echo 'Venta no encontrada';
+            return;
+        }
+        $data['productos'] = $this->model->getDetalleVenta((int) $idVenta);
+        $data['empresa'] = $this->model->getEmpresa();
+        $this->views->getView('ventas', 'ticket_navegador', $data);
+    }
+
     public function impresionDirecta($idVenta)
     {
         $this->imprimirTicket($idVenta);
