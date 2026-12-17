@@ -29,3 +29,6 @@ defined('PUERTO_SMTP') || define('PUERTO_SMTP', (int) variable_entorno('POS_SMTP
 defined('NOMBRE_IMPRESORA') || define('NOMBRE_IMPRESORA', 'XP-80C');
 
 defined('DOC_CLIENTE_DEFECTO') || define('DOC_CLIENTE_DEFECTO', '222222222222');
+
+defined('ROLES_VER_TODO') || define('ROLES_VER_TODO', [1, 2, 4]);
+
